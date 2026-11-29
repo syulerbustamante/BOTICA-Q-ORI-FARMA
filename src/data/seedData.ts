@@ -27,8 +27,8 @@ export function createSeedState(): BoticaState {
   return {
     config: {
       boticaName: "Botica Q'ori Farma",
-      ruc: '20604589123',
-      address: 'Av. Javier Prado Este 1450, San Isidro, Lima',
+      ruc: '10742925566',
+      address: 'Psje. perfil de cristo cuadra 1 s/n',
       phone: '(01) 445-8920',
       logoDataUrl: '',
       expiryAlertDays: 90,

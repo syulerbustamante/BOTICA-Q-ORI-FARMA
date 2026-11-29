@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Ban,
   Calculator,
   CheckCircle2,
+  Pill,
   Plus,
   Printer,
   Receipt,
@@ -79,6 +81,12 @@ export const PosModule: React.FC<PosModuleProps> = ({
   const [quantity, setQuantity] = useState<number>(1);
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [posNotice, setPosNotice] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+  const [stockAlert, setStockAlert] = useState<{
+    medicineName: string;
+    requestedUnits: number;
+    availableUnits: number;
+    inCartUnits: number;
+  } | null>(null);
 
   // Cart
   const [cart, setCart] = useState<SaleItem[]>([]);
@@ -156,6 +164,8 @@ export const PosModule: React.FC<PosModuleProps> = ({
     return computeModalityPricing(selectedMed, modality, quantity, discountPercent);
   }, [selectedMed, modality, quantity, discountPercent]);
 
+  const exceedsStock = Boolean(selectedMed && pricing.unitsToDeduct > availableStock);
+
   const cartTotal = useMemo(
     () => round2(cart.reduce((acc, item) => acc + item.subtotal, 0)),
     [cart]
@@ -212,9 +222,11 @@ export const PosModule: React.FC<PosModuleProps> = ({
       .reduce((acc, c) => acc + c.unitsDeducted, 0);
 
     if (calc.unitsToDeduct > med.stock - alreadyInCart) {
-      setPosNotice({
-        type: 'error',
-        text: `Stock insuficiente para ${med.name}. Disponible: ${Math.max(0, med.stock - alreadyInCart)} unidades.`,
+      setStockAlert({
+        medicineName: med.name,
+        requestedUnits: calc.unitsToDeduct,
+        availableUnits: Math.max(0, med.stock - alreadyInCart),
+        inCartUnits: alreadyInCart,
       });
       return;
     }
@@ -525,66 +537,95 @@ export const PosModule: React.FC<PosModuleProps> = ({
           </section>
 
           {/* Buscador y Selección de Medicamento */}
-          <section className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex-1 min-w-[260px]">
-                <label htmlFor="pos-med-search" className="block text-xs font-medium text-slate-600 mb-1">
-                  Buscador de Medicamento (Código, Nombre o Código de Barras)
-                </label>
-                <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    id="pos-med-search"
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={handleScanKeyDown}
-                    placeholder="Ej. Paracetamol, M001394 o 7750101005001..."
-                    className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-300 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
-                  />
+          <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-slate-200" style={{ minHeight: '340px' }}>
+
+              {/* Panel izquierdo: lista de medicamentos */}
+              <div className="md:col-span-4 flex flex-col">
+                <div className="p-3 border-b border-slate-200 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        id="pos-med-search"
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onKeyDown={handleScanKeyDown}
+                        placeholder="Buscar medicamento..."
+                        className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
+                      />
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer select-none shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={scanMode}
+                        onChange={(e) => setScanMode(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-pink-600"
+                      />
+                      <span>Escanear</span>
+                    </label>
+                  </div>
+                  <p className="text-[10px] text-slate-400 font-medium">
+                    {filteredMedicines.length} producto{filteredMedicines.length !== 1 ? 's' : ''}
+                  </p>
+                </div>
+                <div className="overflow-y-auto flex-1" style={{ maxHeight: '420px' }}>
+                  {filteredMedicines.length === 0 ? (
+                    <div className="flex items-center justify-center h-full py-8">
+                      <p className="text-xs text-slate-400">Sin resultados</p>
+                    </div>
+                  ) : (
+                    <ul className="divide-y divide-slate-100">
+                      {filteredMedicines.map((med) => {
+                        const isSel = selectedMed?.id === med.id;
+                        const stockLow = med.stock > 0 && med.stock <= 10;
+                        const outOfStock = med.stock === 0;
+                        return (
+                          <li key={med.id}>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectMedicine(med)}
+                              className={`w-full text-left px-3 py-2.5 flex items-center gap-3 transition-colors cursor-pointer ${
+                                isSel
+                                  ? 'bg-pink-50 border-l-4 border-pink-600'
+                                  : 'hover:bg-slate-50 border-l-4 border-transparent'
+                              }`}
+                            >
+                              <div className="flex-1 min-w-0">
+                                <p className={`text-xs font-semibold truncate ${isSel ? 'text-pink-700' : 'text-slate-900'}`}>
+                                  {med.name}
+                                </p>
+                                <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                  {med.id} · {med.laboratory || 'Sin lab.'}
+                                </p>
+                              </div>
+                              <span className={`shrink-0 text-xs font-bold font-mono tabular-nums px-2 py-0.5 rounded-full ${
+                                outOfStock
+                                  ? 'bg-red-100 text-red-700'
+                                  : stockLow
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}>
+                                {med.stock}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </div>
               </div>
 
-              <label className="inline-flex items-center gap-2 pt-5 text-sm font-medium text-slate-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={scanMode}
-                  onChange={(e) => setScanMode(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-pink-600"
-                />
-                <span>Escanear</span>
-              </label>
-            </div>
-
-            {/* Quick selection results */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
-              {filteredMedicines.length === 0 ? (
-                <p className="text-xs text-slate-500">No hay medicamentos que coincidan con la búsqueda.</p>
-              ) : (
-                filteredMedicines.slice(0, 8).map((med) => {
-                  const isSel = selectedMed?.id === med.id;
-                  return (
-                    <button
-                      key={med.id}
-                      type="button"
-                      onClick={() => handleSelectMedicine(med)}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
-                        isSel
-                          ? 'bg-pink-600 border-pink-600 text-white'
-                          : 'bg-slate-50 border-slate-200 text-slate-800 hover:border-pink-300'
-                      }`}
-                    >
-                      <span className="font-mono opacity-80">{med.id}</span>
-                      <span className="truncate max-w-[160px]">{med.name}</span>
-                      <span className="font-mono tabular-nums opacity-90">({med.stock})</span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Selected Medicine Details & Modality Controls */}
-            {selectedMed && (
+              {/* Panel derecho: detalle y controles del medicamento seleccionado */}
+              <div className="md:col-span-8 p-4">
+                {!selectedMed ? (
+                  <div className="flex flex-col items-center justify-center h-full py-12 text-slate-400 space-y-2">
+                    <Pill className="w-10 h-10 opacity-30" />
+                    <p className="text-sm">Selecciona un medicamento de la lista</p>
+                  </div>
+                ) : (
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -682,7 +723,17 @@ export const PosModule: React.FC<PosModuleProps> = ({
                       min={1}
                       value={quantity}
                       onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-                      className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white font-mono text-sm tabular-nums text-slate-900"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addMedicineToCart(selectedMed, modality, quantity, discountPercent);
+                        }
+                      }}
+                      className={`w-full h-9 px-2.5 rounded-lg border font-mono text-sm tabular-nums ${
+                        exceedsStock
+                          ? 'border-red-500 bg-red-50 text-red-900'
+                          : 'border-slate-300 bg-white text-slate-900'
+                      }`}
                     />
                   </div>
 
@@ -724,7 +775,9 @@ export const PosModule: React.FC<PosModuleProps> = ({
                   </div>
                 </div>
               </div>
-            )}
+                )}
+              </div>
+            </div>
           </section>
 
           {/* Tabla de Carrito de Venta */}
@@ -1322,6 +1375,44 @@ export const PosModule: React.FC<PosModuleProps> = ({
                   Abrir Caja
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Alerta de Stock Insuficiente (centrado en pantalla) */}
+      {stockAlert && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Alerta de stock insuficiente"
+        >
+          <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-xl text-center">
+            <div className="mx-auto w-12 h-12 rounded-full bg-red-100 text-red-600 flex items-center justify-center">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-bold text-slate-900">Stock insuficiente</h3>
+              <p className="text-sm text-slate-600">
+                Para <strong className="text-slate-900">{stockAlert.medicineName}</strong> estás
+                intentando vender <strong className="font-mono text-red-700">{stockAlert.requestedUnits} u.</strong>,
+                pero solo hay <strong className="font-mono text-emerald-700">{stockAlert.availableUnits} u.</strong> disponibles.
+              </p>
+              {stockAlert.inCartUnits > 0 && (
+                <p className="text-xs text-slate-500">
+                  (Ya tienes {stockAlert.inCartUnits} u. agregadas en el carrito.)
+                </p>
+              )}
+            </div>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setStockAlert(null)}
+                className="w-full py-2.5 px-4 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-sm font-semibold cursor-pointer"
+              >
+                Entendido
+              </button>
             </div>
           </div>
         </div>

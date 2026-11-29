@@ -4,7 +4,6 @@ import {
   Edit3,
   Eraser,
   FileSpreadsheet,
-  Image as ImageIcon,
   Pill,
   PlusCircle,
   PowerOff,
@@ -13,8 +12,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { LABORATORIES } from '../data/seedData';
-import { Medicine, UnitMeasure, UserRole } from '../types';
+import { Medicine, UNIT_MEASURES, UnitMeasure, UserRole } from '../types';
 import {
   addDaysISO,
   formatDateISO,
@@ -73,7 +71,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
     digemidCode: '',
     barcode: '',
     name: '',
-    laboratory: LABORATORIES[0],
+    laboratory: '',
     description: '',
     stock: '0',
     unitMeasure: 'UNIDAD',
@@ -97,7 +95,6 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [csvText, setCsvText] = useState('');
 
-  const imageInputRef = useRef<HTMLInputElement>(null);
   const csvFileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredMedicines = useMemo(() => {
@@ -143,19 +140,6 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
       initialExpiry: med.lots[0]?.expiryDate || defaultExpiry,
     });
     setFeedback(null);
-  };
-
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, imageUrl: reader.result as string }));
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
   };
 
   const buildMedicineFromForm = (isNew: boolean, existing?: Medicine): Medicine | null => {
@@ -325,9 +309,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
 
       {/* Upper Form */}
       <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Fields Grid */}
-          <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
             <div>
               <label htmlFor="med-id" className="block text-xs font-medium text-slate-600 mb-1">
                 ID Producto
@@ -375,19 +357,15 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
               <label htmlFor="med-lab" className="block text-xs font-medium text-slate-600 mb-1">
                 Laboratorio
               </label>
-              <select
+              <input
                 id="med-lab"
+                type="text"
                 disabled={!isAdmin}
                 value={form.laboratory}
                 onChange={(e) => setForm({ ...form, laboratory: e.target.value })}
-                className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900"
-              >
-                {LABORATORIES.map((lab) => (
-                  <option key={lab} value={lab}>
-                    {lab}
-                  </option>
-                ))}
-              </select>
+                placeholder="Ej. Genfar, Medifarma..."
+                className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900"
+              />
             </div>
 
             <div className="sm:col-span-2">
@@ -446,10 +424,11 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                 onChange={(e) => setForm({ ...form, unitMeasure: e.target.value as UnitMeasure })}
                 className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900"
               >
-                <option value="UNIDAD">UNIDAD</option>
-                <option value="CAPSULA">CAPSULA</option>
-                <option value="PAQUETE">PAQUETE</option>
-                <option value="FRASCO">FRASCO</option>
+                {UNIT_MEASURES.map((um) => (
+                  <option key={um} value={um}>
+                    {um}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -493,42 +472,6 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                 <span>Activo</span>
               </label>
             </div>
-          </div>
-
-          {/* Product Image Upload Preview */}
-          <div className="lg:col-span-3 flex flex-col items-center justify-between p-4 rounded-xl bg-slate-50 border border-slate-200">
-            <div className="w-28 h-28 rounded-xl bg-white border border-slate-200 flex items-center justify-center overflow-hidden">
-              {form.imageUrl ? (
-                <img
-                  src={form.imageUrl}
-                  alt={form.name || 'Vista previa'}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="flex flex-col items-center text-slate-400">
-                  <Pill className="w-8 h-8 mb-1" />
-                  <span className="text-[11px]">Sin imagen</span>
-                </div>
-              )}
-            </div>
-            <input
-              ref={imageInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleImageUpload}
-              className="hidden"
-            />
-            <button
-              type="button"
-              disabled={!isAdmin}
-              onClick={() => imageInputRef.current?.click()}
-              className="mt-3 w-full py-2 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <ImageIcon className="w-3.5 h-3.5" />
-              <span>Subir Imagen</span>
-            </button>
-          </div>
         </div>
 
         {/* Pricing & Fractioning Structure */}

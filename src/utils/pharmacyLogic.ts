@@ -10,6 +10,7 @@ import {
   Sale,
   SaleItem,
   SaleModality,
+  UNIT_MEASURES,
   UnitMeasure,
 } from '../types';
 
@@ -777,8 +778,9 @@ export function parseMedicinesCSV(csvText: string, startMedNumber: number): Medi
     const description = cols[4] || 'Uso general';
     const stock = Math.max(0, Number(cols[5]) || 0);
     const rawUm = (cols[6] || 'UNIDAD').toUpperCase();
-    const unitMeasure: UnitMeasure =
-      rawUm === 'CAPSULA' || rawUm === 'PAQUETE' || rawUm === 'FRASCO' ? rawUm : 'UNIDAD';
+    const unitMeasure: UnitMeasure = (UNIT_MEASURES as readonly string[]).includes(rawUm)
+      ? (rawUm as UnitMeasure)
+      : 'UNIDAD';
     const purchasePrice = Math.max(0, Number(cols[7]) || 0);
     const unitPrice = Math.max(0, Number(cols[8]) || round2(purchasePrice * 1.4));
     const unitsPerBlister = Math.max(1, Number(cols[10]) || 10);

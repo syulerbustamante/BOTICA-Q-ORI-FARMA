@@ -10,7 +10,34 @@ export interface UserAccount {
   createdAt: string;
 }
 
-export type UnitMeasure = 'UNIDAD' | 'CAPSULA' | 'PAQUETE' | 'FRASCO';
+export const UNIT_MEASURES = [
+  'UNIDAD',
+  'TABLETA',
+  'CAPSULA',
+  'COMPRIMIDO',
+  'BLISTER',
+  'CAJA',
+  'SACHET',
+  'SOBRE',
+  'FRASCO',
+  'AMPOLLA',
+  'VIAL',
+  'JERINGA',
+  'TUBO',
+  'GOTERO',
+  'SPRAY',
+  'INHALADOR',
+  'OVULO',
+  'SUPOSITORIO',
+  'PARCHE',
+  'PAQUETE',
+  'BOLSA',
+  'ROLLO',
+  'TIRA',
+  'KIT',
+] as const;
+
+export type UnitMeasure = (typeof UNIT_MEASURES)[number];
 export type SaleModality = 'UNIDAD' | 'BLISTER' | 'CAJA';
 export type ReceiptType = 'NOTA DE VENTA' | 'BOLETA' | 'FACTURA';
 export type PaymentMethod = 'EFECTIVO' | 'YAPE/PLIN' | 'TARJETA' | 'TRANSFERENCIA';

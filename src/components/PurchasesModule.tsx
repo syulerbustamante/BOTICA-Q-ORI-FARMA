@@ -9,7 +9,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { BoticaState, Purchase, PurchaseItem, Supplier } from '../types';
+import { BoticaState, Purchase, PurchaseItem } from '../types';
 import {
   addDaysISO,
   formatDateISO,
@@ -42,7 +42,8 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Register Purchase State
-  const [supplierId, setSupplierId] = useState<string>(state.suppliers[0]?.id || '');
+  const [supplierRuc, setSupplierRuc] = useState<string>('');
+  const [supplierName, setSupplierName] = useState<string>('');
   const [receiptType, setReceiptType] = useState<'FACTURA' | 'BOLETA'>('FACTURA');
   const [receiptNumber, setReceiptNumber] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(today);
@@ -69,11 +70,6 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
     quantity: string;
     purchasePrice: string;
   }>({ lotNumber: '', expiryDate: '', quantity: '', purchasePrice: '' });
-
-  const selectedSupplier: Supplier | undefined = useMemo(
-    () => state.suppliers.find((s) => s.id === supplierId),
-    [state.suppliers, supplierId]
-  );
 
   const nextCode = formatPurchaseCode(state.config.nextPurchaseNumber);
 
@@ -117,8 +113,8 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
   const handleSubmitPurchase = (e: React.FormEvent) => {
     e.preventDefault();
     setNotice(null);
-    if (!selectedSupplier) {
-      setNotice({ type: 'err', text: 'Seleccione un proveedor válido.' });
+    if (!supplierName.trim()) {
+      setNotice({ type: 'err', text: 'Ingrese el nombre o razón social del proveedor.' });
       return;
     }
     if (!receiptNumber.trim()) {
@@ -131,9 +127,9 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
     }
 
     const created = onRegisterPurchase({
-      supplierId: selectedSupplier.id,
-      supplierRuc: selectedSupplier.ruc,
-      supplierName: selectedSupplier.businessName,
+      supplierId: 'sup-manual',
+      supplierRuc: supplierRuc.trim() || '-',
+      supplierName: supplierName.trim(),
       receiptType,
       receiptNumber: receiptNumber.trim(),
       date: purchaseDate,
@@ -142,6 +138,8 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
 
     setItems([]);
     setReceiptNumber('');
+    setSupplierRuc('');
+    setSupplierName('');
     setNotice({
       type: 'ok',
       text: `Compra ${created.code} registrada. Stock, lotes y Kardex actualizados.`,
@@ -201,11 +199,9 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
 
   const handleSaveAuditModification = () => {
     if (!auditDraft) return;
-    const sup = state.suppliers.find((s) => s.id === auditDraft.supplierId);
     const finalPurchase: Purchase = {
       ...auditDraft,
-      supplierRuc: sup?.ruc || auditDraft.supplierRuc,
-      supplierName: sup?.businessName || auditDraft.supplierName,
+      supplierName: auditDraft.supplierName.trim() || '-',
     };
     onUpdatePurchase(finalPurchase);
     setNotice({
@@ -276,21 +272,27 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
             </div>
 
             <div className="md:col-span-4">
-              <label htmlFor="pur-supplier" className="block text-xs font-medium text-slate-600 mb-1">
+              <label htmlFor="pur-supplier-name" className="block text-xs font-medium text-slate-600 mb-1">
                 Proveedor (RUC y Razón Social)
               </label>
-              <select
-                id="pur-supplier"
-                value={supplierId}
-                onChange={(e) => setSupplierId(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900"
-              >
-                {state.suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.ruc} — {s.businessName}
-                  </option>
-                ))}
-              </select>
+              <div className="grid grid-cols-12 gap-2">
+                <input
+                  id="pur-supplier-ruc"
+                  type="text"
+                  value={supplierRuc}
+                  onChange={(e) => setSupplierRuc(e.target.value)}
+                  placeholder="RUC (opcional)"
+                  className="col-span-5 h-10 px-2.5 rounded-lg border border-slate-300 bg-white font-mono text-xs text-slate-900"
+                />
+                <input
+                  id="pur-supplier-name"
+                  type="text"
+                  value={supplierName}
+                  onChange={(e) => setSupplierName(e.target.value)}
+                  placeholder="Razón Social o Nombre"
+                  className="col-span-7 h-10 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900"
+                />
+              </div>
             </div>
 
             <div className="md:col-span-2">
@@ -560,18 +562,13 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
                     <label htmlFor="aud-sup" className="block text-xs font-medium text-slate-600 mb-1">
                       Proveedor
                     </label>
-                    <select
+                    <input
                       id="aud-sup"
-                      value={auditDraft.supplierId}
-                      onChange={(e) => setAuditDraft({ ...auditDraft, supplierId: e.target.value })}
+                      type="text"
+                      value={auditDraft.supplierName}
+                      onChange={(e) => setAuditDraft({ ...auditDraft, supplierName: e.target.value })}
                       className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-medium"
-                    >
-                      {state.suppliers.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.businessName}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
                   <div>
                     <label htmlFor="aud-type" className="block text-xs font-medium text-slate-600 mb-1">

@@ -39,6 +39,14 @@ export function loadBoticaState(): BoticaState {
       parsed.config.boticaName = "Botica Q'ori Farma";
       migrated = true;
     }
+    if (parsed.config.ruc === '20604589123') {
+      parsed.config.ruc = '10742925566';
+      migrated = true;
+    }
+    if (parsed.config.address === 'Av. Javier Prado Este 1450, San Isidro, Lima') {
+      parsed.config.address = 'Psje. perfil de cristo cuadra 1 s/n';
+      migrated = true;
+    }
     if (Array.isArray(parsed.users)) {
       for (const user of parsed.users) {
         if (user.id === 'usr-admin' && user.fullName === 'Q.F. Carlos Mendoza') {

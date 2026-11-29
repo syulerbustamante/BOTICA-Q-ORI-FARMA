@@ -59,7 +59,7 @@ const SHORTCUTS: ShortcutItem[] = [
   },
   {
     key: 'kardex',
-    title: 'Kardex',
+    title: 'Control de Stock',
     subtitle: 'Control de stock, entradas, salidas y pedidos',
     adminOnly: false,
     accent: 'sky',
@@ -294,7 +294,7 @@ export const DashboardMenu: React.FC<DashboardMenuProps> = ({
             <h1 className="text-lg font-bold text-slate-900">Menú Principal de Operaciones</h1>
             {currentUser.role !== 'ADMIN' && (
               <span className="text-xs text-slate-500">
-                Perfil Vendedor: acceso habilitado a Ventas, Consultas, Kardex y Clientes
+                Perfil Vendedor: acceso habilitado a Ventas, Consultas, Control de Stock y Clientes
               </span>
             )}
           </div>

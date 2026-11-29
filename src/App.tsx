@@ -41,7 +41,7 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
   dashboard: 'Menú Principal',
   medicamentos: 'Registro de Medicamentos',
   compras: 'Registro de Compras',
-  kardex: 'Kardex y Stock',
+  kardex: 'Control de Stock',
   ventas: 'Módulo de Ventas (POS)',
   reporte_compras: 'Reporte de Compras',
   reporte_cajas: 'Reporte de Cajas',
@@ -354,7 +354,7 @@ export default function App() {
                 activeModule === 'ventas' ? 'text-pink-700 font-semibold' : ''
               }`}
             >
-              Ventas POS
+              Ventas
             </button>
             <button
               type="button"
@@ -383,7 +383,7 @@ export default function App() {
                 activeModule === 'kardex' ? 'text-pink-700 font-semibold' : ''
               }`}
             >
-              Kardex
+              Control de Stock
             </button>
             {isAdmin && (
               <button

@@ -117,7 +117,7 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
     <div className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4 no-print">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Kardex y Control de Stock</h1>
+          <h1 className="text-xl font-bold text-slate-900">Control de Stock</h1>
           <p className="text-xs text-slate-500">
             Control valorizado de entradas, salidas, niveles de reposición y lotes por vencer.
           </p>
