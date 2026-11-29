@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Bell, LogOut, Settings } from 'lucide-react';
 import { ClientsView, SettingsView, SuppliersView } from './components/AdminModules';
-import { BoticaLogo } from './components/BoticaLogo';
 import { DashboardMenu } from './components/DashboardMenu';
 import { ExpiryAlertModal } from './components/ExpiryAlertModal';
 import { KardexModule } from './components/KardexModule';
@@ -137,13 +136,6 @@ export default function App() {
   };
 
   // Handlers
-  const handleUploadLogo = (dataUrl: string) => {
-    setState((prev) => ({
-      ...prev,
-      config: { ...prev.config, logoDataUrl: dataUrl },
-    }));
-  };
-
   const handleCompleteSale: React.ComponentProps<typeof PosModule>['onCompleteSale'] = (saleInput) => {
     const res = applySaleToState(state, {
       ...saleInput,
@@ -354,11 +346,6 @@ export default function App() {
               onClick={() => setActiveModule('dashboard')}
               className="flex min-w-0 items-center gap-2 text-left cursor-pointer"
             >
-              <BoticaLogo
-                boticaName={state.config.boticaName}
-                logoDataUrl={state.config.logoDataUrl}
-                size="sm"
-              />
               <span className="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
                 {state.config.boticaName}
               </span>
@@ -432,7 +419,6 @@ export default function App() {
             currentUser={currentUser}
             expiringCount={expiringRows.length}
             onSelectModule={handleSelectModule}
-            onUploadLogo={handleUploadLogo}
             onOpenExpiryModal={() => setShowExpiryModal(true)}
           />
         )}

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Eye, EyeOff, HelpCircle, LogIn, ShieldCheck, X } from 'lucide-react';
 import { LOGIN_PHARMACY_VISUAL } from '../data/seedData';
 import { BoticaConfig, UserAccount } from '../types';
-import { BoticaLogo } from './BoticaLogo';
 
 interface LoginScreenProps {
   config: BoticaConfig;
@@ -63,12 +62,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ config, users, onLogin
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-pink-950/60 to-pink-950/40" />
 
-          <div className="relative z-10 flex items-center gap-3">
-            <BoticaLogo boticaName={config.boticaName} logoDataUrl={config.logoDataUrl} size="md" />
-            <div>
-              <span className="text-lg font-bold tracking-tight block">{config.boticaName}</span>
-              <span className="text-xs text-pink-200">Gestión Farmacéutica y POS · Perú</span>
-            </div>
+          <div className="relative z-10">
+            <span className="text-lg font-bold tracking-tight block">{config.boticaName}</span>
+            <span className="text-xs text-pink-200">Gestión Farmacéutica y POS · Perú</span>
           </div>
 
           <div className="relative z-10 space-y-3 mt-12">

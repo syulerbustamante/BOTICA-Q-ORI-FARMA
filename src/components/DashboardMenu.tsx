@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { Bell, Pill, ShoppingCart, TrendingUp, Upload } from 'lucide-react';
+import React from 'react';
+import { Bell, Pill, ShoppingCart, TrendingUp } from 'lucide-react';
 import { BoticaState, ModuleKey, UserAccount } from '../types';
 import { formatDateISO, formatPEN } from '../utils/pharmacyLogic';
 
@@ -8,7 +8,6 @@ interface DashboardMenuProps {
   currentUser: UserAccount;
   expiringCount: number;
   onSelectModule: (mod: ModuleKey) => void;
-  onUploadLogo: (dataUrl: string) => void;
   onOpenExpiryModal: () => void;
 }
 
@@ -17,10 +16,8 @@ export const DashboardMenu: React.FC<DashboardMenuProps> = ({
   currentUser,
   expiringCount,
   onSelectModule,
-  onUploadLogo,
   onOpenExpiryModal,
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const today = formatDateISO();
 
   const todaySalesTotal = state.sales
@@ -28,19 +25,6 @@ export const DashboardMenu: React.FC<DashboardMenuProps> = ({
     .reduce((acc, s) => acc + s.total, 0);
 
   const activeMedicinesCount = state.medicines.filter((m) => m.active).length;
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        onUploadLogo(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-8 px-4 py-6 sm:px-6 lg:py-8">
@@ -90,27 +74,9 @@ export const DashboardMenu: React.FC<DashboardMenuProps> = ({
         </div>
       </section>
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-sm text-slate-600">
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <span>RUC {state.config.ruc}</span>
-          <span>{state.config.address}</span>
-        </div>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleFileChange}
-          className="hidden"
-          aria-label="Seleccionar archivo de logo"
-        />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 font-semibold text-slate-700 hover:border-pink-300 hover:text-pink-700"
-        >
-          <Upload aria-hidden="true" className="size-4" />
-          Cargar logo
-        </button>
+      <footer className="flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-200 pt-4 text-sm text-slate-600">
+        <span>RUC {state.config.ruc}</span>
+        <span>{state.config.address}</span>
       </footer>
     </div>
   );
