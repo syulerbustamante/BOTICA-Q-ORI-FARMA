@@ -1,0 +1,6 @@
+{
+  "name": "BoticaPro — POS y Gestión Farmacéutica",
+  "description": "Sistema integral de punto de venta (POS), control de lotes, Kardex, compras y reportes financieros para boticas y farmacias en Perú.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
