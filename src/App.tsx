@@ -68,8 +68,8 @@ const PRIMARY_NAV: { module: ModuleKey; label: string }[] = [
   { module: 'dashboard', label: 'Inicio' },
   { module: 'ventas', label: 'Ventas' },
   { module: 'medicamentos', label: 'Medicamentos' },
-  { module: 'compras', label: 'Ingreso de Medicamentos' },
-  { module: 'kardex', label: 'Control de Stock' },
+  { module: 'compras', label: 'Ingreso de medicamentos' },
+  { module: 'kardex', label: 'Stock' },
   { module: 'reporte_utilidad', label: 'Reportes' },
 ];
 
@@ -322,13 +322,17 @@ export default function App() {
         aria-current={isActive ? 'page' : undefined}
         className="min-h-11 cursor-pointer rounded-full px-2 text-center leading-tight transition-colors hover:bg-pink-50 hover:text-pink-800 focus-visible:outline-2 focus-visible:outline-pink-600 aria-[current=page]:bg-pink-100 aria-[current=page]:font-semibold aria-[current=page]:text-pink-800 xl:shrink-0 xl:whitespace-nowrap xl:px-3"
       >
-        {label}
+        {module === 'compras' ? (
+          <span className="inline-block xl:min-w-28">
+            Ingreso de<br />medicamentos
+          </span>
+        ) : label}
       </button>
     );
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col [--bottom-nav-height:calc(6.25rem+env(safe-area-inset-bottom))] sm:[--bottom-nav-height:calc(3.5rem+env(safe-area-inset-bottom))] xl:[--bottom-nav-height:0px]">
+    <div className="min-h-screen bg-slate-50 flex flex-col [--bottom-nav-height:calc(4.25rem+env(safe-area-inset-bottom))] xl:[--bottom-nav-height:0px]">
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 no-print">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 xl:gap-6">
@@ -373,7 +377,7 @@ export default function App() {
             )}
           </div>
 
-          <nav aria-label="Navegación principal" className="hidden items-center gap-1 text-sm font-medium text-slate-600 xl:flex">
+          <nav aria-label="Navegación principal" className="hidden items-center gap-1 rounded-full bg-slate-100 p-1 text-sm font-medium text-slate-600 ring-1 ring-inset ring-slate-200/70 xl:flex">
             {navigationItems}
           </nav>
 
@@ -508,9 +512,11 @@ export default function App() {
         )}
       </main>
 
-      <nav aria-label="Navegación principal" className="no-print fixed inset-x-0 bottom-0 z-40 flex h-[var(--bottom-nav-height)] flex-wrap content-center border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] text-xs font-medium text-slate-600 [&>button]:flex-[1_0_33.333%] sm:[&>button]:flex-[1_0_16.666%] xl:hidden">
-        {navigationItems}
-      </nav>
+      <div className="no-print fixed inset-x-0 bottom-0 z-40 flex h-[var(--bottom-nav-height)] items-center justify-center px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] xl:hidden">
+        <nav aria-label="Navegación principal" className="flex w-fit max-w-full items-center overflow-x-auto rounded-full bg-slate-100 p-1 text-xs font-medium text-slate-600 shadow-sm ring-1 ring-inset ring-slate-200/70 [scrollbar-width:none] [&>button]:shrink-0 [&>button]:whitespace-nowrap [&>button]:focus-visible:-outline-offset-2 sm:[&>button]:px-3">
+          {navigationItems}
+        </nav>
+      </div>
 
       {/* Automatic / On-Demand Expiry Alert Modal */}
       <ExpiryAlertModal
