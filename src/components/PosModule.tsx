@@ -904,7 +904,7 @@ export const PosModule: React.FC<PosModuleProps> = ({
       </div>
 
       {/* Fixed Bottom Sales Total Bar */}
-      <div className="fixed bottom-0 inset-x-0 z-30 bg-slate-900 text-white border-t border-slate-800 px-6 py-2.5 flex items-center justify-between no-print">
+      <div className="fixed bottom-[var(--bottom-nav-height,0px)] inset-x-0 z-30 bg-slate-900 text-white border-t border-slate-800 px-6 py-2.5 flex items-center justify-between no-print">
         <span className="text-xs text-slate-300">
           {state.config.boticaName} · Comprobante activo: {nextCorrelative}
         </span>

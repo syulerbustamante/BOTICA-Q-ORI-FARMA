@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Bell, LogOut, Menu, Settings } from 'lucide-react';
+import { ArrowLeft, Bell, LogOut, Settings } from 'lucide-react';
 import { ClientsView, SettingsView, SuppliersView } from './components/AdminModules';
 import { BoticaLogo } from './components/BoticaLogo';
 import { DashboardMenu } from './components/DashboardMenu';
@@ -71,20 +71,6 @@ const PRIMARY_NAV: { module: ModuleKey; label: string }[] = [
   { module: 'compras', label: 'Ingreso de Medicamentos' },
   { module: 'kardex', label: 'Control de Stock' },
   { module: 'reporte_utilidad', label: 'Reportes' },
-];
-
-const NAV_MODULES: ModuleKey[] = [
-  'ventas',
-  'medicamentos',
-  'compras',
-  'kardex',
-  'reporte_compras',
-  'reporte_cajas',
-  'reporte_ventas',
-  'reporte_ventas_usuario',
-  'reporte_utilidad',
-  'proveedores',
-  'clientes',
 ];
 
 export default function App() {
@@ -326,8 +312,23 @@ export default function App() {
     }));
   };
 
+  const navigationItems = PRIMARY_NAV.filter(({ module }) => isAdmin || !ADMIN_MODULES.includes(module)).map(({ module, label }) => {
+    const isActive = module === 'reporte_utilidad' ? activeModule.startsWith('reporte_') : activeModule === module;
+    return (
+      <button
+        key={module}
+        type="button"
+        onClick={() => handleSelectModule(module)}
+        aria-current={isActive ? 'page' : undefined}
+        className="min-h-11 cursor-pointer rounded-full px-2 text-center leading-tight transition-colors hover:bg-pink-50 hover:text-pink-800 focus-visible:outline-2 focus-visible:outline-pink-600 aria-[current=page]:bg-pink-100 aria-[current=page]:font-semibold aria-[current=page]:text-pink-800 xl:shrink-0 xl:whitespace-nowrap xl:px-3"
+      >
+        {label}
+      </button>
+    );
+  });
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-slate-50 flex flex-col [--bottom-nav-height:calc(6.25rem+env(safe-area-inset-bottom))] sm:[--bottom-nav-height:calc(3.5rem+env(safe-area-inset-bottom))] xl:[--bottom-nav-height:0px]">
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 no-print">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 xl:gap-6">
@@ -372,49 +373,12 @@ export default function App() {
             )}
           </div>
 
-          <nav aria-label="Navegaci?n principal" className="hidden items-center gap-1 text-sm font-medium text-slate-600 2xl:flex">
-            {PRIMARY_NAV.filter(({ module }) => isAdmin || !ADMIN_MODULES.includes(module)).map(({ module, label }) => {
-              const isActive = module === 'reporte_utilidad' ? activeModule.startsWith('reporte_') : activeModule === module;
-              return (
-                <button
-                  key={module}
-                  type="button"
-                  onClick={() => handleSelectModule(module)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-3 py-2 transition-colors hover:bg-pink-50 hover:text-pink-800 focus-visible:outline-2 focus-visible:outline-pink-600 aria-[current=page]:bg-pink-100 aria-[current=page]:font-semibold aria-[current=page]:text-pink-800"
-                >
-                  {label}
-                </button>
-              );
-            })}
+          <nav aria-label="Navegación principal" className="hidden items-center gap-1 text-sm font-medium text-slate-600 xl:flex">
+            {navigationItems}
           </nav>
 
           {/* Zone 3: Alert Bell + Quick Action */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <details className="relative">
-              <summary className="flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-slate-200 px-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
-                <Menu aria-hidden="true" className="size-4" />
-                <span className="sr-only sm:not-sr-only">Módulos</span>
-              </summary>
-              <nav aria-label="Módulos" className="absolute -right-20 top-full mt-2 max-h-[70dvh] w-64 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg sm:right-0">
-                {NAV_MODULES.filter((mod) => isAdmin || !ADMIN_MODULES.includes(mod)).map((mod) => (
-                  <button
-                    key={mod}
-                    type="button"
-                    aria-current={activeModule === mod ? 'page' : undefined}
-                    onClick={(event) => {
-                      const menu = event.currentTarget.closest('details');
-                      menu?.querySelector('summary')?.focus();
-                      menu?.removeAttribute('open');
-                      handleSelectModule(mod);
-                    }}
-                    className="block min-h-10 w-full cursor-pointer rounded-full px-3 py-2 text-left transition-colors text-sm font-medium text-slate-700 hover:bg-pink-50 aria-[current=page]:bg-pink-100 aria-[current=page]:text-pink-800"
-                  >
-                    {MODULE_LABELS[mod]}
-                  </button>
-                ))}
-              </nav>
-            </details>
             <button
               type="button"
               onClick={() => setShowExpiryModal(true)}
@@ -457,7 +421,7 @@ export default function App() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1">
+      <main className="flex-1 pb-[var(--bottom-nav-height)] print:pb-0">
         {activeModule === 'dashboard' && (
           <DashboardMenu
             state={state}
@@ -543,6 +507,10 @@ export default function App() {
           />
         )}
       </main>
+
+      <nav aria-label="Navegación principal" className="no-print fixed inset-x-0 bottom-0 z-40 flex h-[var(--bottom-nav-height)] flex-wrap content-center border-t border-slate-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] text-xs font-medium text-slate-600 [&>button]:flex-[1_0_33.333%] sm:[&>button]:flex-[1_0_16.666%] xl:hidden">
+        {navigationItems}
+      </nav>
 
       {/* Automatic / On-Demand Expiry Alert Modal */}
       <ExpiryAlertModal
