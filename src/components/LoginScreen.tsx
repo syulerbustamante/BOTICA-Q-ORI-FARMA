@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, HelpCircle, LogIn, ShieldCheck, X } from 'lucide-react';
-import { LOGIN_PHARMACY_VISUAL } from '../data/seedData';
-import { BoticaConfig, UserAccount } from '../types';
+import { Eye, EyeOff, HelpCircle, LogIn, X } from 'lucide-react';
+import { UserAccount } from '../types';
 
 interface LoginScreenProps {
-  config: BoticaConfig;
   users: UserAccount[];
   onLogin: (user: UserAccount) => void;
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ config, users, onLogin }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -50,147 +48,68 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ config, users, onLogin
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 md:p-8">
-      <div className="w-full max-w-5xl bg-white border border-slate-200 rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-sm">
-        {/* Left Visual Column */}
-        <div className="lg:col-span-6 relative min-h-[240px] lg:min-h-[580px] bg-pink-900 flex flex-col justify-between p-8 text-white">
-          <img
-            src={LOGIN_PHARMACY_VISUAL}
-            alt="Interior de farmacia moderna"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-pink-950/60 to-pink-950/40" />
+    <div className="grid min-h-dvh place-items-center bg-slate-100 bg-[radial-gradient(ellipse_at_top,#fce7f3,transparent_58%)] px-4 py-8 sm:px-6">
+      <main className="w-full max-w-sm rounded-[2rem] border border-white bg-white/95 px-6 py-8 shadow-xl shadow-slate-900/5 sm:px-9 sm:py-10">
+        <h1 className="mb-8 text-center text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">
+          Q'ORI FARMA
+        </h1>
 
-          <div className="relative z-10">
-            <span className="text-lg font-bold tracking-tight block">{config.boticaName}</span>
-            <span className="text-xs text-pink-200">Gestión Farmacéutica y POS · Perú</span>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label htmlFor="login-username" className="mb-1.5 block text-sm font-medium text-slate-700">Usuario</label>
+            <input
+              id="login-username"
+              type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Ingresa tu usuario"
+              className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-base text-slate-950 placeholder:text-slate-500 focus-visible:border-pink-500 focus-visible:outline-2 focus-visible:outline-pink-500"
+            />
           </div>
-
-          <div className="relative z-10 space-y-3 mt-12">
-            <h2 className="text-2xl md:text-3xl font-bold leading-tight text-balance">
-              Control integral de inventario, lotes DIGEMID y ventas en soles.
-            </h2>
-            <p className="text-sm text-slate-200 leading-relaxed max-w-md">
-              Punto de venta ágil por unidad, blíster y caja, alertas de vencimiento a {config.expiryAlertDays} días, Kardex valorizado y auditoría financiera.
-            </p>
-            <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-pink-200">
-              <span>RUC {config.ruc}</span>
-              <span aria-hidden="true">·</span>
-              <span>Moneda S/ (PEN)</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Login Form Column */}
-        <div className="lg:col-span-6 p-8 md:p-12 flex flex-col justify-center">
-          <div className="flex items-start justify-between gap-4 mb-8">
-            <div>
-              <p className="text-xs font-semibold tracking-wider text-emerald-700 mb-1">
-                BIENVENIDO
-              </p>
-              <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-                {config.boticaName}
-              </h1>
-              <p className="text-sm text-slate-500 mt-1">
-                Inicie sesión con su cuenta de personal autorizado.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowHelp(true)}
-              aria-label="Ayuda de inicio de sesión"
-              title="Ayuda y credenciales de acceso"
-              className="h-10 w-10 rounded-xl border border-slate-200 text-slate-600 hover:text-pink-700 hover:border-pink-300 hover:bg-pink-50 flex items-center justify-center transition-colors shrink-0"
-            >
-              <HelpCircle className="w-5 h-5" />
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div>
-              <label htmlFor="login-username" className="block text-sm font-medium text-slate-700 mb-1.5">
-                Usuario
-              </label>
+          <div>
+            <label htmlFor="login-password" className="mb-1.5 block text-sm font-medium text-slate-700">Contraseña</label>
+            <div className="relative">
               <input
-                id="login-username"
-                type="text"
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Ej. ADMIN o VENDEDOR"
-                className="w-full h-11 px-3.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-pink-500"
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Ingresa tu contraseña"
+                className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 pl-4 pr-12 text-base text-slate-950 placeholder:text-slate-500 focus-visible:border-pink-500 focus-visible:outline-2 focus-visible:outline-pink-500"
               />
-            </div>
-
-            <div>
-              <label htmlFor="login-password" className="block text-sm font-medium text-slate-700 mb-1.5">
-                Contraseña
-              </label>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Ingrese su contraseña"
-                  className="w-full h-11 pl-3.5 pr-11 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-pink-500"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-
-              <label className="mt-2.5 inline-flex items-center gap-2 text-sm text-slate-600 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={showPassword}
-                  onChange={(e) => setShowPassword(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-pink-600 focus:ring-pink-500"
-                />
-                <span>Mostrar contraseña</span>
-              </label>
-            </div>
-
-            {error && (
-              <div
-                role="alert"
-                className="p-3 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700 font-medium"
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                className="absolute inset-y-0 right-1 grid w-11 place-items-center rounded-xl text-slate-600 hover:text-slate-950 focus-visible:outline-2 focus-visible:outline-pink-600"
               >
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="w-full h-11 rounded-lg bg-pink-600 hover:bg-pink-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Ingresar</span>
-            </button>
-          </form>
-
-          <div className="mt-8 pt-6 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              Roles: Administrador y Vendedor
-            </span>
-            <button
-              type="button"
-              onClick={() => setShowHelp(true)}
-              className="text-pink-700 hover:underline font-medium"
-            >
-              Ver accesos de prueba
-            </button>
+                {showPassword ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
+              </button>
+            </div>
           </div>
-        </div>
-      </div>
+          {error && (
+            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800">{error}</p>
+          )}
+          <button
+            type="submit"
+            className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-pink-600 text-sm font-semibold text-white transition-colors hover:bg-pink-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-600"
+          >
+            <LogIn aria-hidden="true" className="size-4" />
+            Ingresar
+          </button>
+        </form>
+        <button
+          type="button"
+          onClick={() => setShowHelp(true)}
+          className="mx-auto mt-4 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-pink-600"
+        >
+          <HelpCircle aria-hidden="true" className="size-4" />
+          Ayuda de acceso
+        </button>
+      </main>
 
       {showHelp && (
         <div
@@ -219,7 +138,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ config, users, onLogin
             <div className="space-y-3">
               <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-bold text-slate-900">Administrador (Acceso total)</p>
+                  <p className="text-sm font-bold text-slate-900">Administrador</p>
                   <p className="text-xs text-slate-600 font-mono mt-0.5">Usuario: ADMIN · Clave: 1234</p>
                 </div>
                 <button
@@ -228,20 +147,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ config, users, onLogin
                   className="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
                 >
                   Usar ADMIN
-                </button>
-              </div>
-              <div className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-slate-900">Vendedor / Cajero</p>
-                  <p className="text-xs text-slate-600 font-mono mt-0.5">Usuario: VENDEDOR · Clave: 1234</p>
-                  <p className="text-xs text-slate-500 mt-0.5">POS, consultas básicas y clientes.</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => fillDemoUser('VENDEDOR', '1234')}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
-                >
-                  Usar VENDEDOR
                 </button>
               </div>
             </div>

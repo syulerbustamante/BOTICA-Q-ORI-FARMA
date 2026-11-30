@@ -3,7 +3,9 @@ import {
   Check,
   Edit3,
   FileSearch,
+  PackagePlus,
   Plus,
+  ReceiptText,
   Save,
   ShoppingBag,
   Trash2,
@@ -11,7 +13,6 @@ import {
 } from 'lucide-react';
 import { BoticaState, Purchase, PurchaseItem } from '../types';
 import {
-  addDaysISO,
   formatDateISO,
   formatPEN,
   formatPurchaseCode,
@@ -48,13 +49,11 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
   const [receiptNumber, setReceiptNumber] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(today);
 
-  const [medId, setMedId] = useState<string>(state.medicines[0]?.id || '');
-  const [lotNumber, setLotNumber] = useState('L-2027A');
-  const [expiryDate, setExpiryDate] = useState(addDaysISO(today, 365));
-  const [qty, setQty] = useState('20');
-  const [costPrice, setCostPrice] = useState(() =>
-    String(state.medicines[0]?.purchasePrice || 0.5)
-  );
+  const [medId, setMedId] = useState('');
+  const [lotNumber, setLotNumber] = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
+  const [qty, setQty] = useState('');
+  const [costPrice, setCostPrice] = useState('');
   const [items, setItems] = useState<PurchaseItem[]>([]);
 
   // Audit / Critical Edit State
@@ -73,24 +72,28 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
 
   const nextCode = formatPurchaseCode(state.config.nextPurchaseNumber);
 
-  const handleMedicineChange = (newId: string) => {
-    setMedId(newId);
-    const m = state.medicines.find((med) => med.id === newId);
-    if (m) {
-      setCostPrice(String(m.purchasePrice));
-    }
-  };
-
   const handleAddItem = () => {
     setNotice(null);
     const med = state.medicines.find((m) => m.id === medId);
-    if (!med) return;
-    const q = Math.max(1, Number(qty) || 0);
-    const p = Math.max(0, round2(Number(costPrice) || 0));
+    if (!med) {
+      setNotice({ type: 'err', text: 'Seleccione un medicamento.' });
+      return;
+    }
+    const q = Number(qty);
+    const cost = Number(costPrice);
     if (!lotNumber.trim() || !expiryDate) {
       setNotice({ type: 'err', text: 'Indique N° de Lote y Fecha de Vencimiento.' });
       return;
     }
+    if (!Number.isInteger(q) || q < 1) {
+      setNotice({ type: 'err', text: 'Ingrese una cantidad entera mayor que cero.' });
+      return;
+    }
+    if (!costPrice.trim() || !Number.isFinite(cost) || cost < 0) {
+      setNotice({ type: 'err', text: 'Ingrese el precio de compra unitario.' });
+      return;
+    }
+    const p = round2(cost);
 
     const item: PurchaseItem = {
       id: `pi-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
@@ -211,38 +214,43 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Módulo de Compras y Auditoría</h1>
-          <p className="text-xs text-slate-500">
-            Ingreso de facturas/boletas de proveedores, control de lotes y edición crítica de compras.
-          </p>
+    <div className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#2c1028] bg-[radial-gradient(ellipse_at_top_right,#82345d,transparent_70%)] p-5 text-white shadow-sm sm:px-6">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/10">
+            <PackagePlus aria-hidden="true" className="size-5 text-pink-100" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Ingreso de medicamentos</h1>
+            <p className="mt-0.5 text-sm text-pink-100">Compras a proveedores y control de lotes</p>
+          </div>
         </div>
 
-        <div className="inline-flex p-1 bg-slate-200/70 rounded-xl">
+        <div role="group" aria-label="Vista de compras" className="inline-flex rounded-full bg-white/10 p-1 ring-1 ring-inset ring-white/20">
           <button
             type="button"
             onClick={() => setActiveTab('register')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
-              activeTab === 'register' ? 'bg-white text-pink-700 shadow-sm' : 'text-slate-700'
+            aria-pressed={activeTab === 'register'}
+            className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white ${
+              activeTab === 'register' ? 'bg-white text-pink-900 shadow-sm' : 'text-pink-100 hover:bg-white/10'
             }`}
           >
             <ShoppingBag className="w-4 h-4" />
-            <span>Registro de Compras</span>
+            <span>Registrar compra</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('audit')}
-            className={`px-4 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
-              activeTab === 'audit' ? 'bg-white text-pink-700 shadow-sm' : 'text-slate-700'
+            aria-pressed={activeTab === 'audit'}
+            className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white ${
+              activeTab === 'audit' ? 'bg-white text-pink-900 shadow-sm' : 'text-pink-100 hover:bg-white/10'
             }`}
           >
             <FileSearch className="w-4 h-4" />
-            <span>Auditoría / Edición Crítica</span>
+            <span>Auditoría</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {notice && (
         <div
@@ -261,17 +269,21 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
       )}
 
       {activeTab === 'register' ? (
-        <form onSubmit={handleSubmitPurchase} className="space-y-5">
+        <form onSubmit={handleSubmitPurchase} className="space-y-4">
           {/* Header Purchase Info */}
-          <section className="bg-white border border-slate-200 rounded-xl p-5 grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-            <div className="md:col-span-2">
+          <section aria-labelledby="purchase-details-title" className="grid grid-cols-1 items-end gap-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:grid-cols-12">
+            <h2 id="purchase-details-title" className="col-span-full flex items-center gap-2 text-sm font-bold text-slate-900">
+              <ReceiptText aria-hidden="true" className="size-4 text-pink-700" />
+              Datos de la compra
+            </h2>
+            <div className="lg:col-span-2">
               <span className="block text-xs font-medium text-slate-600 mb-1">Código Compra</span>
               <div className="h-10 px-3 rounded-lg bg-pink-50 border border-pink-200 flex items-center font-mono text-sm font-bold text-pink-900">
                 {nextCode}
               </div>
             </div>
 
-            <div className="md:col-span-4">
+            <div className="lg:col-span-4">
               <label htmlFor="pur-supplier-name" className="block text-xs font-medium text-slate-600 mb-1">
                 Proveedor (RUC y Razón Social)
               </label>
@@ -295,7 +307,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
               </div>
             </div>
 
-            <div className="md:col-span-2">
+            <div className="lg:col-span-2">
               <label htmlFor="pur-type" className="block text-xs font-medium text-slate-600 mb-1">
                 Tipo Comprobante
               </label>
@@ -310,7 +322,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
               </select>
             </div>
 
-            <div className="md:col-span-2">
+            <div className="lg:col-span-2">
               <label htmlFor="pur-number" className="block text-xs font-medium text-slate-600 mb-1">
                 N° Comprobante
               </label>
@@ -324,7 +336,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
               />
             </div>
 
-            <div className="md:col-span-2">
+            <div className="lg:col-span-2">
               <label htmlFor="pur-date" className="block text-xs font-medium text-slate-600 mb-1">
                 Fecha
               </label>
@@ -339,8 +351,16 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
           </section>
 
           {/* Add Item Bar */}
-          <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-            <h2 className="text-sm font-bold text-slate-900">Agregar Medicamento a la Compra</h2>
+          <section aria-labelledby="purchase-items-title" className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="purchase-items-title" className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <PackagePlus aria-hidden="true" className="size-4 text-pink-700" />
+                Medicamentos de la compra
+              </h2>
+              <span className="rounded-full bg-pink-50 px-3 py-1 text-xs font-semibold text-pink-800">
+                {items.length} {items.length === 1 ? 'ítem' : 'ítems'}
+              </span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
               <div className="lg:col-span-4">
                 <label htmlFor="pur-med" className="block text-xs font-medium text-slate-600 mb-1">
@@ -349,9 +369,10 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
                 <select
                   id="pur-med"
                   value={medId}
-                  onChange={(e) => handleMedicineChange(e.target.value)}
+                  onChange={(e) => setMedId(e.target.value)}
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900"
                 >
+                  <option value="">Seleccionar medicamento</option>
                   {state.medicines.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.id} · {m.name} (Stock: {m.stock})
@@ -368,6 +389,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
                   id="pur-lot"
                   type="text"
                   value={lotNumber}
+                  placeholder="Ej. L-001"
                   onChange={(e) => setLotNumber(e.target.value)}
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 font-mono text-xs uppercase"
                 />
@@ -395,6 +417,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
                   type="number"
                   min="1"
                   value={qty}
+                  placeholder="0"
                   onChange={(e) => setQty(e.target.value)}
                   className="w-full h-10 px-2 rounded-lg border border-slate-300 font-mono text-xs tabular-nums"
                 />
@@ -410,6 +433,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
                   step="0.01"
                   min="0"
                   value={costPrice}
+                  placeholder="0.00"
                   onChange={(e) => setCostPrice(e.target.value)}
                   className="w-full h-10 px-2.5 rounded-lg border border-slate-300 font-mono text-xs tabular-nums"
                 />
@@ -419,7 +443,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
                 <button
                   type="button"
                   onClick={handleAddItem}
-                  className="w-full h-10 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                  className="w-full min-h-10 rounded-full bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Agregar</span>
@@ -428,7 +452,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
             </div>
 
             {/* Purchase Items Table */}
-            <div className="border border-slate-200 rounded-lg overflow-x-auto">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
               <table className="w-full text-xs text-left border-collapse">
                 <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
                   <tr>
@@ -445,8 +469,9 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
                 <tbody className="divide-y divide-slate-200">
                   {items.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-slate-500">
-                        Aún no hay ítems agregados en esta compra.
+                      <td colSpan={8} className="px-4 py-8 text-center text-sm text-slate-600">
+                        <ShoppingBag aria-hidden="true" className="mx-auto mb-2 size-7 text-slate-400" />
+                        Aún no has agregado medicamentos.
                       </td>
                     </tr>
                   ) : (
@@ -480,16 +505,16 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
               </table>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-              <div className="text-sm font-bold text-slate-900">
-                TOTAL COMPRA:{' '}
-                <span className="font-mono text-lg text-emerald-700 tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4">
+              <div>
+                <span className="block text-xs font-medium text-slate-600">Total de la compra</span>
+                <span className="block text-2xl font-bold tracking-tight text-slate-950 tabular-nums">
                   {formatPEN(purchaseTotal)}
                 </span>
               </div>
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-emerald-700 px-5 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
               >
                 <Save className="w-4 h-4" />
                 <span>Registrar Compra e Ingresar Stock</span>
@@ -500,9 +525,9 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
       ) : (
         /* Tab: Auditoría / Edición Crítica de Compras */
         <div className="space-y-5">
-          <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="flex items-end gap-2">
+              <div className="flex min-w-0 flex-wrap items-end gap-2">
                 <div>
                   <label htmlFor="audit-code" className="block text-xs font-medium text-slate-600 mb-1">
                     Buscar Compra por Código (ej. C00005)
@@ -518,7 +543,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSearchPurchase()}
-                  className="h-10 px-4 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold cursor-pointer"
+                  className="min-h-10 shrink-0 px-4 rounded-full bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold cursor-pointer"
                 >
                   Buscar Compra
                 </button>

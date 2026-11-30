@@ -1,10 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   BarChart3,
-  Download,
   FileSpreadsheet,
   Layers,
-  Printer,
   Search,
   TrendingUp,
   UserCheck,
@@ -18,7 +16,6 @@ import {
   formatDateISO,
   formatPEN,
   round2,
-  toCSVString,
 } from '../utils/pharmacyLogic';
 
 interface ReportsModuleProps {
@@ -40,17 +37,14 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
   const [endDate, setEndDate] = useState(today);
   const [searchQuery, setSearchQuery] = useState('');
   const [profitSubTab, setProfitSubTab] = useState<'utilidad' | 'activos'>('utilidad');
-
-  const downloadCSV = (filename: string, headers: string[], rows: (string | number)[][]) => {
-    const csv = toCSVString(headers, rows);
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const isInventoryReport = mode === 'reporte_utilidad' && profitSubTab === 'activos';
+  const searchPlaceholder = {
+    reporte_utilidad: 'Nombre o código del medicamento…',
+    reporte_ventas: 'Comprobante, cliente o vendedor…',
+    reporte_compras: 'Código, proveedor o comprobante…',
+    reporte_ventas_usuario: '',
+    reporte_cajas: '',
+  }[mode];
 
   // 1. Reporte de Utilidad
   const profitData = useMemo(
@@ -129,135 +123,30 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
     return { validSales, expenses, income, outflow, netBalance };
   }, [state.sales, state.expenses, startDate, endDate]);
 
-  const handleExportCurrent = () => {
-    if (mode === 'reporte_utilidad' && profitSubTab === 'utilidad') {
-      downloadCSV(
-        `reporte_utilidad_${today}.csv`,
-        ['Codigo', 'Medicamento', 'CantVendida', 'PCompraUnit', 'InversionTotal', 'IngresoVentas', 'UtilidadNeta', 'Margen%'],
-        profitData.rows.map((r) => [
-          r.medicineId,
-          r.medicineName,
-          r.unitsSold,
-          r.unitPurchasePrice.toFixed(2),
-          r.totalInvestment.toFixed(2),
-          r.salesRevenue.toFixed(2),
-          r.netProfit.toFixed(2),
-          `${r.marginPercent}%`,
-        ])
-      );
-    } else if (mode === 'reporte_utilidad' && profitSubTab === 'activos') {
-      downloadCSV(
-        `auditoria_activos_inventario_${today}.csv`,
-        ['Codigo', 'Producto', 'Stock', 'CostoUnitario', 'Inversion', 'PrecioVenta', 'Proyeccion', 'UtilidadEsperada'],
-        assetData.rows.map((r) => [
-          r.medicineId,
-          r.name,
-          r.stock,
-          r.unitCost.toFixed(2),
-          r.investment.toFixed(2),
-          r.unitSalePrice.toFixed(2),
-          r.projectedRevenue.toFixed(2),
-          r.expectedProfit.toFixed(2),
-        ])
-      );
-    } else if (mode === 'reporte_ventas') {
-      downloadCSV(
-        `reporte_ventas_${today}.csv`,
-        ['Correlativo', 'Tipo', 'Fecha', 'Cliente', 'Pago', 'Usuario', 'Estado', 'Total'],
-        filteredSales.map((s) => [
-          s.correlative,
-          s.receiptType,
-          s.date,
-          s.clientName,
-          s.paymentMethod,
-          s.username,
-          s.status,
-          s.total.toFixed(2),
-        ])
-      );
-    } else if (mode === 'reporte_compras') {
-      downloadCSV(
-        `reporte_compras_${today}.csv`,
-        ['Codigo', 'Fecha', 'RUC', 'Proveedor', 'Comprobante', 'Total'],
-        filteredPurchases.map((p) => [
-          p.code,
-          p.date,
-          p.supplierRuc,
-          p.supplierName,
-          `${p.receiptType} ${p.receiptNumber}`,
-          p.total.toFixed(2),
-        ])
-      );
-    } else if (mode === 'reporte_ventas_usuario') {
-      downloadCSV(
-        `ventas_por_usuario_${today}.csv`,
-        ['Usuario', 'CantidadVentas', 'TotalVendido', 'TicketPromedio'],
-        userSalesRows.map((u) => [u.username, u.count, u.total.toFixed(2), u.avgTicket.toFixed(2)])
-      );
-    } else {
-      downloadCSV(
-        `reporte_cajas_${today}.csv`,
-        ['Tipo', 'Fecha', 'Referencia/Concepto', 'Usuario', 'Monto'],
-        [
-          ...cashReportData.validSales.map((s) => [
-            'INGRESO',
-            s.date,
-            `${s.receiptType} ${s.correlative} (${s.paymentMethod})`,
-            s.username,
-            s.total.toFixed(2),
-          ]),
-          ...cashReportData.expenses.map((e) => [
-            'GASTO',
-            e.date,
-            `${e.category}: ${e.concept}`,
-            e.username,
-            (-e.amount).toFixed(2),
-          ]),
-        ]
-      );
-    }
-  };
-
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 space-y-5">
+    <div className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 sm:px-6">
       {/* Header & Navigation Tabs across Report Modules */}
-      <div className="flex flex-wrap items-center justify-between gap-4 no-print">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Reportes Financieros y Auditoría</h1>
-          <p className="text-xs text-slate-500">
-            Rentabilidad, inventario valorizado, flujo de cajas, compras y rendimiento por vendedor.
-          </p>
+      <header className="no-print rounded-3xl bg-[#2c1028] bg-[radial-gradient(ellipse_at_top_right,#82345d,transparent_70%)] p-5 text-white shadow-sm sm:px-6">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/10">
+            <BarChart3 aria-hidden="true" className="size-5 text-pink-100" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Reportes financieros</h1>
+            <p className="mt-0.5 text-sm text-pink-100">Ventas, compras, inventario y caja</p>
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportCurrent}
-            className="px-3.5 py-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>Exportar Reporte (CSV)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Imprimir / PDF</span>
-          </button>
-        </div>
-      </div>
+      </header>
 
       {/* Report Switcher */}
-      <div className="flex flex-wrap gap-1.5 p-1 bg-slate-200/70 rounded-xl no-print">
+      <div role="group" aria-label="Tipo de reporte" className="no-print flex flex-wrap gap-1 rounded-3xl border border-slate-200 bg-white p-1.5 shadow-sm sm:w-fit sm:rounded-full">
         {(
           [
-            { key: 'reporte_utilidad', label: 'Utilidad y Activos', icon: TrendingUp },
-            { key: 'reporte_ventas', label: 'Reporte de Ventas', icon: BarChart3 },
-            { key: 'reporte_compras', label: 'Reporte de Compras', icon: FileSpreadsheet },
-            { key: 'reporte_ventas_usuario', label: 'Ventas por Usuarios', icon: UserCheck },
-            { key: 'reporte_cajas', label: 'Reporte de Cajas', icon: Wallet },
+            { key: 'reporte_utilidad', label: 'Utilidad e inventario', icon: TrendingUp },
+            { key: 'reporte_ventas', label: 'Ventas', icon: BarChart3 },
+            { key: 'reporte_compras', label: 'Compras', icon: FileSpreadsheet },
+            { key: 'reporte_ventas_usuario', label: 'Por vendedor', icon: UserCheck },
+            { key: 'reporte_cajas', label: 'Caja', icon: Wallet },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -266,8 +155,9 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
               key={tab.key}
               type="button"
               onClick={() => onChangeMode(tab.key)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                mode === tab.key ? 'bg-white text-pink-700 shadow-sm' : 'text-slate-700 hover:text-slate-900'
+              aria-pressed={mode === tab.key}
+              className={`flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-pink-700 ${
+                mode === tab.key ? 'bg-pink-100 text-pink-900' : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -278,70 +168,76 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
       </div>
 
       {/* Filter Bar */}
-      <section className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-end justify-between gap-4 no-print">
-        <div className="flex flex-wrap items-end gap-3">
-          <div>
-            <label htmlFor="rep-start" className="block text-xs font-medium text-slate-600 mb-1">
-              Fecha Inicio
-            </label>
-            <input
-              id="rep-start"
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs"
-            />
-          </div>
-          <div>
-            <label htmlFor="rep-end" className="block text-xs font-medium text-slate-600 mb-1">
-              Fecha Final
-            </label>
-            <input
-              id="rep-end"
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs"
-            />
-          </div>
-          <div className="min-w-[240px]">
-            <label htmlFor="rep-search" className="block text-xs font-medium text-slate-600 mb-1">
-              Buscar por Código / Nombre / Comprobante
-            </label>
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      <section aria-label="Opciones del reporte" className="no-print flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+        {!isInventoryReport && (
+          <div className="flex max-w-full flex-wrap items-end gap-3">
+            <div>
+              <label htmlFor="rep-start" className="block text-xs font-medium text-slate-600 mb-1">
+                Desde
+              </label>
               <input
-                id="rep-search"
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filtrar..."
-                className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-300 text-xs"
+                id="rep-start"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs"
               />
             </div>
+            <div>
+              <label htmlFor="rep-end" className="block text-xs font-medium text-slate-600 mb-1">
+                Hasta
+              </label>
+              <input
+                id="rep-end"
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs"
+              />
+            </div>
+            {searchPlaceholder && (
+              <div className="w-full sm:w-64">
+                <label htmlFor="rep-search" className="block text-xs font-medium text-slate-600 mb-1">
+                  Buscar
+                </label>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="rep-search"
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={searchPlaceholder}
+                    className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-300 text-xs"
+                  />
+                </div>
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
         {mode === 'reporte_utilidad' && (
-          <div className="inline-flex p-1 bg-slate-100 rounded-lg">
+          <div role="group" aria-label="Utilidad e inventario" className="inline-flex rounded-full bg-slate-100 p-1">
             <button
               type="button"
               onClick={() => setProfitSubTab('utilidad')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+              aria-pressed={profitSubTab === 'utilidad'}
+              className={`min-h-9 cursor-pointer rounded-full px-3 text-xs font-semibold ${
                 profitSubTab === 'utilidad' ? 'bg-white text-pink-700 shadow-sm' : 'text-slate-600'
               }`}
             >
-              Reporte de Utilidad
+              Utilidad
             </button>
             <button
               type="button"
               onClick={() => setProfitSubTab('activos')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+              aria-pressed={profitSubTab === 'activos'}
+              className={`flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${
                 profitSubTab === 'activos' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Auditoría de Activos (Inventario Valorizado)</span>
+              <span>Valor del inventario</span>
             </button>
           </div>
         )}
@@ -350,7 +246,28 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
       {/* Content Views */}
       {mode === 'reporte_utilidad' && profitSubTab === 'utilidad' && (
         <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5">
+              <span className="text-xs font-medium text-slate-500">Ingresos por ventas</span>
+              <p className="text-2xl font-extrabold font-mono tabular-nums text-slate-900 mt-1">
+                {formatPEN(profitData.grossRevenue)}
+              </p>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-2xl p-5">
+              <span className="text-xs font-medium text-slate-500">Costo de lo vendido</span>
+              <p className="text-2xl font-extrabold font-mono tabular-nums text-slate-700 mt-1">
+                {formatPEN(profitData.totalInvestment)}
+              </p>
+            </div>
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5">
+              <span className="text-xs font-semibold text-emerald-800">Utilidad de las ventas</span>
+              <p className="text-2xl font-extrabold font-mono tabular-nums text-emerald-700 mt-1">
+                {formatPEN(profitData.totalNetProfit)}
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left border-collapse">
                 <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
@@ -359,9 +276,9 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
                     <th className="py-3 px-4">Medicamento</th>
                     <th className="py-3 px-4 text-right">Cant. Vendida</th>
                     <th className="py-3 px-4 text-right">P. Compra Unit.</th>
-                    <th className="py-3 px-4 text-right">Inversión Total</th>
-                    <th className="py-3 px-4 text-right">Ingreso Ventas</th>
-                    <th className="py-3 px-4 text-right">Utilidad Neta</th>
+                    <th className="py-3 px-4 text-right">Costo total</th>
+                    <th className="py-3 px-4 text-right">Ingresos por ventas</th>
+                    <th className="py-3 px-4 text-right">Utilidad</th>
                     <th className="py-3 px-4 text-right">Margen %</th>
                   </tr>
                 </thead>
@@ -401,32 +318,13 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <span className="text-xs font-medium text-slate-500">Ingreso Bruto</span>
-              <p className="text-2xl font-extrabold font-mono tabular-nums text-slate-900 mt-1">
-                {formatPEN(profitData.grossRevenue)}
-              </p>
-            </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
-              <span className="text-xs font-medium text-slate-500">Inversión</span>
-              <p className="text-2xl font-extrabold font-mono tabular-nums text-slate-700 mt-1">
-                {formatPEN(profitData.totalInvestment)}
-              </p>
-            </div>
-            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5">
-              <span className="text-xs font-semibold text-emerald-800">Utilidad Neta</span>
-              <p className="text-2xl font-extrabold font-mono tabular-nums text-emerald-700 mt-1">
-                {formatPEN(profitData.totalNetProfit)}
-              </p>
-            </div>
-          </div>
+
         </div>
       )}
 
       {mode === 'reporte_utilidad' && profitSubTab === 'activos' && (
         <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left border-collapse">
                 <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
@@ -470,19 +368,19 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5">
               <span className="text-xs font-medium text-slate-500">Capital Invertido</span>
               <p className="text-2xl font-extrabold font-mono tabular-nums text-slate-900 mt-1">
                 {formatPEN(assetData.totalInvestedCapital)}
               </p>
             </div>
-            <div className="bg-pink-50 border border-pink-200 rounded-xl p-5">
+            <div className="bg-pink-50 border border-pink-200 rounded-2xl p-5">
               <span className="text-xs font-semibold text-pink-800">Proyección Bruta</span>
               <p className="text-2xl font-extrabold font-mono tabular-nums text-pink-900 mt-1">
                 {formatPEN(assetData.totalGrossProjection)}
               </p>
             </div>
-            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-5">
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5">
               <span className="text-xs font-semibold text-emerald-800">Ganancia Esperada</span>
               <p className="text-2xl font-extrabold font-mono tabular-nums text-emerald-700 mt-1">
                 {formatPEN(assetData.totalExpectedProfit)}
@@ -493,7 +391,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
       )}
 
       {mode === 'reporte_ventas' && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
@@ -540,7 +438,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
       )}
 
       {mode === 'reporte_compras' && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
@@ -577,7 +475,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
       )}
 
       {mode === 'reporte_ventas_usuario' && (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <table className="w-full text-xs text-left border-collapse">
             <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
               <tr>
@@ -608,19 +506,19 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
       {mode === 'reporte_cajas' && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5">
               <span className="text-xs font-medium text-slate-500">Ingresos por Ventas</span>
               <p className="text-2xl font-extrabold font-mono tabular-nums text-emerald-700 mt-1">
                 {formatPEN(cashReportData.income)}
               </p>
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-5">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5">
               <span className="text-xs font-medium text-slate-500">Gastos de Caja Chica</span>
               <p className="text-2xl font-extrabold font-mono tabular-nums text-red-700 mt-1">
                 - {formatPEN(cashReportData.outflow)}
               </p>
             </div>
-            <div className="bg-pink-50 border border-pink-200 rounded-xl p-5">
+            <div className="bg-pink-50 border border-pink-200 rounded-2xl p-5">
               <span className="text-xs font-semibold text-pink-800">Saldo Neto</span>
               <p className="text-2xl font-extrabold font-mono tabular-nums text-pink-900 mt-1">
                 {formatPEN(cashReportData.netBalance)}
@@ -628,7 +526,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             <div className="px-4 py-3 border-b border-slate-200 font-bold text-xs text-slate-700">
               Detalle de Egresos de Caja Chica
             </div>

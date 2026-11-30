@@ -1,18 +1,14 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Building2,
-  Download,
   Edit3,
   Plus,
-  RotateCcw,
-  Save,
   Trash2,
-  Upload,
   UserPlus,
   Users,
   X,
 } from 'lucide-react';
-import { BoticaConfig, BoticaState, Client, Supplier, UserAccount, UserRole } from '../types';
+import { BoticaState, Client, Supplier, UserAccount, UserRole } from '../types';
 import { formatDateISO } from '../utils/pharmacyLogic';
 
 interface SuppliersViewProps {
@@ -382,41 +378,21 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
 interface SettingsViewProps {
   state: BoticaState;
   currentUser: UserAccount;
-  onUpdateConfig: (cfg: BoticaConfig) => void;
   onSaveUser: (user: UserAccount) => void;
   onDeleteUser: (id: string) => void;
-  onImportStateJSON: (newState: BoticaState) => void;
-  onResetFactoryData: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   state,
   currentUser,
-  onUpdateConfig,
   onSaveUser,
   onDeleteUser,
-  onImportStateJSON,
-  onResetFactoryData,
 }) => {
-  const [cfg, setCfg] = useState<BoticaConfig>(state.config);
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newFullName, setNewFullName] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('VENDEDOR');
   const [notice, setNotice] = useState('');
-  const [confirmReset, setConfirmReset] = useState(false);
-
-  const jsonInputRef = useRef<HTMLInputElement>(null);
-
-  const handleSaveConfig = (e: React.FormEvent) => {
-    e.preventDefault();
-    onUpdateConfig({
-      ...cfg,
-      boticaName: cfg.boticaName.trim() || "Botica Q'ori Farma",
-      expiryAlertDays: Math.max(1, Number(cfg.expiryAlertDays) || 90),
-    });
-    setNotice('Configuración de la botica y parámetros de vencimiento guardados.');
-  };
 
   const handleCreateUser = (e: React.FormEvent) => {
     e.preventDefault();
@@ -436,44 +412,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setNotice('Nuevo usuario creado correctamente.');
   };
 
-  const handleDownloadBackup = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `respaldo_${state.config.boticaName.toLowerCase().replace(/\s+/g, '_')}_${formatDateISO()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result)) as BoticaState;
-        if (!parsed.config || !Array.isArray(parsed.medicines)) {
-          setNotice("El archivo JSON no tiene una estructura válida de Botica Q'ori Farma.");
-          return;
-        }
-        onImportStateJSON(parsed);
-        setCfg(parsed.config);
-        setNotice('Respaldo JSON restaurado correctamente.');
-      } catch {
-        setNotice('Error al leer el archivo JSON de respaldo.');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
-
   return (
     <div className="max-w-[1280px] mx-auto px-4 md:px-6 py-5 space-y-6">
       <div>
         <h1 className="text-xl font-bold text-slate-900">Configuraciones del Sistema</h1>
         <p className="text-xs text-slate-500">
-          Personalización de botica, parámetros de alertas, gestión de usuarios y respaldo JSON.
+          Datos de la botica y gestión de usuarios.
         </p>
       </div>
 
@@ -486,71 +430,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Botica Info & Expiry Parameter */}
-      <form onSubmit={handleSaveConfig} className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-        <h2 className="text-sm font-bold text-slate-900">Datos de la Botica y Parámetros de Alerta</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div>
-            <label htmlFor="cfg-name" className="block text-xs font-medium text-slate-600 mb-1">
-              Nombre de la Botica (ej. FarmaExpress)
-            </label>
-            <input
-              id="cfg-name"
-              type="text"
-              value={cfg.boticaName}
-              onChange={(e) => setCfg({ ...cfg, boticaName: e.target.value })}
-              className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-semibold"
-            />
+      <section aria-labelledby="botica-details-title" className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-pink-50 text-pink-700">
+            <Building2 aria-hidden="true" className="size-5" />
           </div>
-          <div>
-            <label htmlFor="cfg-ruc" className="block text-xs font-medium text-slate-600 mb-1">
-              RUC
-            </label>
-            <input
-              id="cfg-ruc"
-              type="text"
-              value={cfg.ruc}
-              onChange={(e) => setCfg({ ...cfg, ruc: e.target.value })}
-              className="w-full h-9 px-3 rounded-lg border border-slate-300 font-mono text-xs"
-            />
-          </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="cfg-addr" className="block text-xs font-medium text-slate-600 mb-1">
-              Dirección
-            </label>
-            <input
-              id="cfg-addr"
-              type="text"
-              value={cfg.address}
-              onChange={(e) => setCfg({ ...cfg, address: e.target.value })}
-              className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs"
-            />
-          </div>
-          <div>
-            <label htmlFor="cfg-days" className="block text-xs font-medium text-slate-600 mb-1">
-              Alerta Vencimiento (días)
-            </label>
-            <input
-              id="cfg-days"
-              type="number"
-              min="1"
-              max="365"
-              value={cfg.expiryAlertDays}
-              onChange={(e) => setCfg({ ...cfg, expiryAlertDays: Number(e.target.value) || 90 })}
-              className="w-full h-9 px-3 rounded-lg border border-slate-300 font-mono text-xs"
-            />
-          </div>
+          <h2 id="botica-details-title" className="text-base font-bold text-slate-900">Datos de la Botica</h2>
         </div>
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Save className="w-4 h-4" />
-            <span>Guardar Configuración</span>
-          </button>
-        </div>
-      </form>
+        <dl className="mt-4 grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_auto_2fr] lg:gap-8">
+          <div>
+            <dt className="text-xs font-medium text-slate-600">Nombre de la botica</dt>
+            <dd className="mt-1 break-words text-sm font-semibold text-slate-900">{state.config.boticaName}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium text-slate-600">RUC</dt>
+            <dd className="mt-1 text-sm font-semibold tabular-nums text-slate-900">{state.config.ruc}</dd>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-1">
+            <dt className="text-xs font-medium text-slate-600">Dirección</dt>
+            <dd className="mt-1 break-words text-sm font-semibold text-slate-900">{state.config.address}</dd>
+          </div>
+        </dl>
+      </section>
 
       {/* Users Management */}
       <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
@@ -604,8 +505,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onChange={(e) => setNewRole(e.target.value as UserRole)}
               className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
             >
-              <option value="VENDEDOR">VENDEDOR / CAJERO</option>
-              <option value="ADMIN">ADMINISTRADOR</option>
+              <option value="VENDEDOR">Vendedor</option>
+              <option value="ADMIN">Administrador</option>
             </select>
           </div>
           <button
@@ -633,7 +534,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <tr key={u.id}>
                   <td className="py-2.5 px-4 font-mono font-bold">{u.username}</td>
                   <td className="py-2.5 px-4">{u.fullName}</td>
-                  <td className="py-2.5 px-4 font-semibold">{u.role}</td>
+                  <td className="py-2.5 px-4 font-semibold">{u.role === 'ADMIN' ? 'Administrador' : 'Vendedor'}</td>
                   <td className="py-2.5 px-4">
                     <span
                       className={`inline-block px-2 py-0.5 rounded border text-[11px] font-semibold ${
@@ -670,73 +571,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               ))}
             </tbody>
           </table>
-        </div>
-      </section>
-
-      {/* JSON Backup & Restore */}
-      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-        <h2 className="text-sm font-bold text-slate-900">Respaldo y Reinicio de Datos (JSON)</h2>
-        <p className="text-xs text-slate-500">
-          Exporte una copia de seguridad completa en formato JSON, restaure un archivo previo o restablezca los datos de demostración iniciales.
-        </p>
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          <button
-            type="button"
-            onClick={handleDownloadBackup}
-            className="px-4 py-2 rounded-lg border border-pink-300 bg-pink-50 hover:bg-pink-100 text-pink-900 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            <span>Respaldar Datos (JSON)</span>
-          </button>
-
-          <input
-            ref={jsonInputRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleImportBackup}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => jsonInputRef.current?.click()}
-            className="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Restaurar Respaldo JSON</span>
-          </button>
-
-          {!confirmReset ? (
-            <button
-              type="button"
-              onClick={() => setConfirmReset(true)}
-              className="ml-auto px-4 py-2 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Reiniciar Datos de Fábrica</span>
-            </button>
-          ) : (
-            <div className="ml-auto flex items-center gap-2">
-              <span className="text-xs font-semibold text-red-700">¿Confirmar reinicio total?</span>
-              <button
-                type="button"
-                onClick={() => {
-                  onResetFactoryData();
-                  setConfirmReset(false);
-                  setNotice('Datos restablecidos a la demostración inicial.');
-                }}
-                className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold cursor-pointer"
-              >
-                Sí, Reiniciar
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold cursor-pointer"
-              >
-                Cancelar
-              </button>
-            </div>
-          )}
         </div>
       </section>
     </div>

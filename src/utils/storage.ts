@@ -48,6 +48,11 @@ export function loadBoticaState(): BoticaState {
       migrated = true;
     }
     if (Array.isArray(parsed.users)) {
+      const users = parsed.users.filter((user) => user.id !== 'usr-vendedor');
+      if (users.length !== parsed.users.length) {
+        parsed.users = users;
+        migrated = true;
+      }
       for (const user of parsed.users) {
         if (user.id === 'usr-admin' && user.fullName === 'Q.F. Carlos Mendoza') {
           user.fullName = "Botica Q'ori Farma";

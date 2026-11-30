@@ -10,7 +10,6 @@ import { PosModule } from './components/PosModule';
 import { PurchasesModule } from './components/PurchasesModule';
 import { ReportsModule } from './components/ReportsModule';
 import {
-  BoticaConfig,
   BoticaState,
   Client,
   Medicine,
@@ -31,28 +30,12 @@ import {
 import {
   loadActiveUserId,
   loadBoticaState,
-  resetBoticaState,
   saveActiveUserId,
   saveBoticaState,
 } from './utils/storage';
 
-const MODULE_LABELS: Record<ModuleKey, string> = {
-  dashboard: 'Menú Principal',
-  medicamentos: 'Registro de Medicamentos',
-  compras: 'Registro de Compras',
-  kardex: 'Control de Stock',
-  ventas: 'Módulo de Ventas (POS)',
-  reporte_compras: 'Reporte de Compras',
-  reporte_cajas: 'Reporte de Cajas',
-  reporte_ventas: 'Reporte de Ventas',
-  reporte_ventas_usuario: 'Reporte Ventas por Usuarios',
-  reporte_utilidad: 'Reporte de Utilidad y Activos',
-  proveedores: 'Registro de Proveedor',
-  clientes: 'Registro de Clientes',
-  configuraciones: 'Configuraciones',
-};
-
 const ADMIN_MODULES: ModuleKey[] = [
+  'medicamentos',
   'compras',
   'reporte_compras',
   'reporte_cajas',
@@ -123,13 +106,19 @@ export default function App() {
   };
 
   if (!currentUser) {
-    return <LoginScreen config={state.config} users={state.users} onLogin={handleLogin} />;
+    return <LoginScreen users={state.users} onLogin={handleLogin} />;
   }
 
   const isAdmin = currentUser.role === 'ADMIN';
+  const canSell = currentUser.role === 'VENDEDOR';
+
+  const canAccessModule = (mod: ModuleKey) => {
+    if (mod === 'ventas') return canSell;
+    return isAdmin || !ADMIN_MODULES.includes(mod);
+  };
 
   const handleSelectModule = (mod: ModuleKey) => {
-    if (!isAdmin && ADMIN_MODULES.includes(mod)) {
+    if (!canAccessModule(mod)) {
       return;
     }
     setActiveModule(mod);
@@ -215,17 +204,6 @@ export default function App() {
     }));
   };
 
-  const handleBulkImportMedicines = (meds: Medicine[]) => {
-    setState((prev) => ({
-      ...prev,
-      config: {
-        ...prev.config,
-        nextMedicineNumber: prev.config.nextMedicineNumber + meds.length,
-      },
-      medicines: [...meds, ...prev.medicines],
-    }));
-  };
-
   // Purchases
   const handleRegisterPurchase: React.ComponentProps<typeof PurchasesModule>['onRegisterPurchase'] = (
     input
@@ -283,11 +261,8 @@ export default function App() {
   };
 
   // Settings & Users
-  const handleUpdateConfig = (cfg: BoticaConfig) => {
-    setState((prev) => ({ ...prev, config: cfg }));
-  };
-
   const handleSaveUser = (user: UserAccount) => {
+    if (!isAdmin) return;
     setState((prev) => {
       const exists = prev.users.some((u) => u.id === user.id);
       return {
@@ -304,7 +279,7 @@ export default function App() {
     }));
   };
 
-  const navigationItems = PRIMARY_NAV.filter(({ module }) => isAdmin || !ADMIN_MODULES.includes(module)).map(({ module, label }) => {
+  const navigationItems = PRIMARY_NAV.filter(({ module }) => canAccessModule(module)).map(({ module, label }) => {
     const isActive = module === 'reporte_utilidad' ? activeModule.startsWith('reporte_') : activeModule === module;
     return (
       <button
@@ -395,22 +370,6 @@ export default function App() {
       </header>
 
       {/* Active Module Context Sub-bar */}
-      {activeModule !== 'dashboard' && (
-        <div className="bg-white border-b border-slate-200 px-4 md:px-6 py-2 text-xs text-slate-500 no-print">
-          <div className="max-w-[1440px] mx-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveModule('dashboard')}
-              className="hover:text-pink-700 cursor-pointer"
-            >
-              Menú Principal
-            </button>
-            <span aria-hidden="true">/</span>
-            <span className="font-semibold text-slate-800">{MODULE_LABELS[activeModule]}</span>
-          </div>
-        </div>
-      )}
-
       {/* Main Content */}
       <main className="flex-1 pb-[var(--bottom-nav-height)] print:pb-0">
         {activeModule === 'dashboard' && (
@@ -423,7 +382,7 @@ export default function App() {
           />
         )}
 
-        {activeModule === 'ventas' && (
+        {activeModule === 'ventas' && canSell && (
           <PosModule
             state={state}
             currentUser={currentUser}
@@ -434,7 +393,7 @@ export default function App() {
           />
         )}
 
-        {activeModule === 'medicamentos' && (
+        {activeModule === 'medicamentos' && isAdmin && (
           <MedicinesModule
             medicines={state.medicines}
             nextMedicineNumber={state.config.nextMedicineNumber}
@@ -442,7 +401,6 @@ export default function App() {
             onAddMedicine={handleAddMedicine}
             onUpdateMedicine={handleUpdateMedicine}
             onDeleteMedicine={handleDeleteMedicine}
-            onBulkImport={handleBulkImportMedicines}
           />
         )}
 
@@ -489,11 +447,8 @@ export default function App() {
           <SettingsView
             state={state}
             currentUser={currentUser}
-            onUpdateConfig={handleUpdateConfig}
             onSaveUser={handleSaveUser}
             onDeleteUser={handleDeleteUser}
-            onImportStateJSON={(imported) => setState(imported)}
-            onResetFactoryData={() => setState(resetBoticaState())}
           />
         )}
       </main>

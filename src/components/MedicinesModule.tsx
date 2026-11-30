@@ -1,24 +1,19 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Download,
+  Boxes,
   Edit3,
   Eraser,
-  FileSpreadsheet,
   Pill,
   PlusCircle,
   PowerOff,
   Search,
   Trash2,
-  Upload,
   X,
 } from 'lucide-react';
 import { Medicine, UNIT_MEASURES, UnitMeasure, UserRole } from '../types';
 import {
-  addDaysISO,
-  formatDateISO,
   formatMedicineId,
   formatPEN,
-  parseMedicinesCSV,
   round2,
 } from '../utils/pharmacyLogic';
 
@@ -29,7 +24,6 @@ interface MedicinesModuleProps {
   onAddMedicine: (med: Medicine) => void;
   onUpdateMedicine: (med: Medicine) => void;
   onDeleteMedicine: (id: string) => void;
-  onBulkImport: (meds: Medicine[]) => void;
 }
 
 interface FormState {
@@ -61,10 +55,8 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
   onAddMedicine,
   onUpdateMedicine,
   onDeleteMedicine,
-  onBulkImport,
 }) => {
   const isAdmin = userRole === 'ADMIN';
-  const defaultExpiry = addDaysISO(formatDateISO(), 365);
 
   const buildEmptyForm = (num: number): FormState => ({
     id: formatMedicineId(num),
@@ -77,25 +69,22 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
     unitMeasure: 'UNIDAD',
     active: true,
     imageUrl: '',
-    purchasePrice: '0.00',
-    unitPrice: '0.00',
-    blisterPrice: '0.00',
-    unitsPerBlister: '10',
-    boxPrice: '0.00',
-    unitsPerBox: '100',
-    discountPercent: '0',
-    initialLot: 'L-001',
-    initialExpiry: defaultExpiry,
+    purchasePrice: '',
+    unitPrice: '',
+    blisterPrice: '',
+    unitsPerBlister: '',
+    boxPrice: '',
+    unitsPerBox: '',
+    discountPercent: '',
+    initialLot: '',
+    initialExpiry: '',
   });
 
   const [form, setForm] = useState<FormState>(() => buildEmptyForm(nextMedicineNumber));
   const [selectedExistingId, setSelectedExistingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [showBulkModal, setShowBulkModal] = useState(false);
-  const [csvText, setCsvText] = useState('');
 
-  const csvFileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredMedicines = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -136,8 +125,8 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
       boxPrice: String(med.boxPrice),
       unitsPerBox: String(med.unitsPerBox),
       discountPercent: String(med.discountPercent),
-      initialLot: med.lots[0]?.lotNumber || 'L-001',
-      initialExpiry: med.lots[0]?.expiryDate || defaultExpiry,
+      initialLot: med.lots[0]?.lotNumber ?? '',
+      initialExpiry: med.lots[0]?.expiryDate ?? '',
     });
     setFeedback(null);
   };
@@ -148,6 +137,12 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
       return null;
     }
     const stockVal = Math.max(0, Number(form.stock) || 0);
+    const lotNumber = form.initialLot.trim();
+    const expiryDate = form.initialExpiry;
+    if (isNew && (stockVal > 0 || lotNumber || expiryDate) && (!lotNumber || !expiryDate)) {
+      setFeedback({ type: 'err', text: 'Completa el lote inicial y su fecha de vencimiento.' });
+      return null;
+    }
     const purchasePrice = Math.max(0, round2(Number(form.purchasePrice) || 0));
     const unitPrice = Math.max(0, round2(Number(form.unitPrice) || 0));
     const blisterPrice = Math.max(0, round2(Number(form.blisterPrice) || 0));
@@ -175,12 +170,12 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
       boxPrice,
       unitsPerBox,
       discountPercent,
-      lots: isNew
+      lots: isNew && lotNumber && expiryDate
         ? [
             {
               id: `lot-${Date.now()}`,
-              lotNumber: form.initialLot.trim() || 'L-001',
-              expiryDate: form.initialExpiry || defaultExpiry,
+              lotNumber,
+              expiryDate,
               quantity: stockVal,
               purchasePrice,
             },
@@ -235,61 +230,24 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
     handleClear();
   };
 
-  const handleDownloadCSVTemplate = () => {
-    const sample = [
-      'Nombre,DIGEMID,CodigoBarras,Laboratorio,AccionTerapeutica,Stock,UM,PrecioCompra,PrecioUnidad,PrecioBlister,UnidBlister,PrecioCaja,UnidCaja,Descuento,Lote,Vencimiento',
-      'Loratadina 10 mg Tabletas,DG-08911,7750101009901,Genfar,Antialérgico,60,UNIDAD,0.20,0.60,5.50,10,48.00,100,0,LOR-2027,2027-11-30',
-      'Diclofenaco 50 mg Tabletas,DG-08912,7750101009902,Medifarma,Antiinflamatorio,45,UNIDAD,0.25,0.70,6.50,10,55.00,100,0,DIC-2027,2027-09-15',
-    ].join('\n');
-    const blob = new Blob([sample], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'plantilla_medicamentos_boticapro.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleCSVFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setCsvText(reader.result);
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
-  };
-
-  const handleConfirmBulkImport = () => {
-    const parsed = parseMedicinesCSV(csvText, nextMedicineNumber);
-    if (parsed.length === 0) {
-      setFeedback({ type: 'err', text: 'No se detectaron filas válidas en el archivo CSV.' });
-      return;
-    }
-    onBulkImport(parsed);
-    setCsvText('');
-    setShowBulkModal(false);
-    setFeedback({ type: 'ok', text: `Carga masiva completada: ${parsed.length} medicamentos importados.` });
-  };
-
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Registro de Medicamentos (Catálogo)</h1>
-          <p className="text-xs text-slate-500">
-            Gestión de código DIGEMID, fraccionamiento por blíster/caja y precios en Soles (S/).
-          </p>
+    <div className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 sm:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#2c1028] bg-[radial-gradient(ellipse_at_top_right,#82345d,transparent_70%)] p-5 text-white shadow-sm sm:px-6">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/10">
+            <Pill aria-hidden="true" className="size-5 text-pink-100" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Medicamentos</h1>
+            <p className="mt-0.5 text-sm text-pink-100">Catálogo, lotes y precios</p>
+          </div>
         </div>
         {!isAdmin && (
           <span className="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
             Modo Consulta (Solo lectura para Vendedor)
           </span>
         )}
-      </div>
+      </header>
 
       {feedback && (
         <div
@@ -308,8 +266,11 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
       )}
 
       {/* Upper Form */}
-      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+      <section aria-labelledby="medicine-form-title" className="space-y-5 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <h2 id="medicine-form-title" className="text-base font-bold text-slate-900">
+          {selectedExistingId ? 'Editar medicamento' : 'Nuevo medicamento'}
+        </h2>
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4 [&_input:not([type=checkbox])]:min-h-10 [&_select]:min-h-10 [&_input]:focus-visible:outline-pink-600 [&_select]:focus-visible:outline-pink-600">
             <div>
               <label htmlFor="med-id" className="block text-xs font-medium text-slate-600 mb-1">
                 ID Producto
@@ -398,6 +359,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
               />
             </div>
 
+            <h3 className="col-span-full mt-1 border-t border-slate-100 pt-3 text-sm font-bold text-slate-900">Inventario y lote</h3>
             <div>
               <label htmlFor="med-stock" className="block text-xs font-medium text-slate-600 mb-1">
                 Existencia Inicial
@@ -441,6 +403,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                 type="text"
                 disabled={!isAdmin}
                 value={form.initialLot}
+                placeholder="Ej. L-001"
                 onChange={(e) => setForm({ ...form, initialLot: e.target.value })}
                 className="w-full h-9 px-3 rounded-lg border border-slate-300 font-mono text-xs"
               />
@@ -475,8 +438,8 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
         </div>
 
         {/* Pricing & Fractioning Structure */}
-        <div className="pt-4 border-t border-slate-200">
-          <h2 className="text-xs font-bold text-slate-700 mb-3">Estructura de Precios y Fraccionamiento (S/)</h2>
+        <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3 sm:p-4">
+          <h3 className="mb-3 text-sm font-bold text-slate-900">Precios y fraccionamiento (S/)</h3>
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
             <div>
               <label htmlFor="p-compra" className="block text-xs text-slate-600 mb-1">
@@ -487,6 +450,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                 type="number"
                 step="0.01"
                 disabled={!isAdmin}
+                placeholder="0.00"
                 value={form.purchasePrice}
                 onChange={(e) => setForm({ ...form, purchasePrice: e.target.value })}
                 className="w-full h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs tabular-nums"
@@ -501,6 +465,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                 type="number"
                 step="0.01"
                 disabled={!isAdmin}
+                placeholder="0.00"
                 value={form.unitPrice}
                 onChange={(e) => setForm({ ...form, unitPrice: e.target.value })}
                 className="w-full h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs tabular-nums"
@@ -515,6 +480,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                 type="number"
                 step="0.01"
                 disabled={!isAdmin}
+                placeholder="0.00"
                 value={form.blisterPrice}
                 onChange={(e) => setForm({ ...form, blisterPrice: e.target.value })}
                 className="w-full h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs tabular-nums"
@@ -527,8 +493,9 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
               <input
                 id="u-blister"
                 type="number"
-                min="1"
+                min="0"
                 disabled={!isAdmin}
+                placeholder="0"
                 value={form.unitsPerBlister}
                 onChange={(e) => setForm({ ...form, unitsPerBlister: e.target.value })}
                 className="w-full h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs tabular-nums"
@@ -543,6 +510,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                 type="number"
                 step="0.01"
                 disabled={!isAdmin}
+                placeholder="0.00"
                 value={form.boxPrice}
                 onChange={(e) => setForm({ ...form, boxPrice: e.target.value })}
                 className="w-full h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs tabular-nums"
@@ -555,8 +523,9 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
               <input
                 id="u-caja"
                 type="number"
-                min="1"
+                min="0"
                 disabled={!isAdmin}
+                placeholder="0"
                 value={form.unitsPerBox}
                 onChange={(e) => setForm({ ...form, unitsPerBox: e.target.value })}
                 className="w-full h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs tabular-nums"
@@ -572,6 +541,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                 min="0"
                 max="100"
                 disabled={!isAdmin}
+                placeholder="0"
                 value={form.discountPercent}
                 onChange={(e) => setForm({ ...form, discountPercent: e.target.value })}
                 className="w-full h-9 px-2.5 rounded-lg border border-slate-300 font-mono text-xs tabular-nums"
@@ -581,12 +551,12 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
         </div>
 
         {/* Bottom Action Buttons */}
-        <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-4 [&>button]:min-h-10 [&>button]:rounded-full [&>button]:disabled:cursor-default">
           <button
             type="button"
             disabled={!isAdmin || Boolean(selectedExistingId)}
             onClick={handleRegister}
-            className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="flex cursor-pointer items-center gap-1.5 bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Registrar Medicamento</span>
@@ -606,7 +576,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
             type="button"
             disabled={!isAdmin || !selectedExistingId}
             onClick={handleDelete}
-            className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="flex cursor-pointer items-center gap-1.5 border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-800 hover:bg-red-100 disabled:opacity-50"
           >
             <Trash2 className="w-4 h-4" />
             <span>Eliminar Registro</span>
@@ -631,34 +601,27 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
             <span>{form.active ? 'Desactivar' : 'Activar'}</span>
           </button>
 
-          <button
-            type="button"
-            disabled={!isAdmin}
-            onClick={() => setShowBulkModal(true)}
-            className="ml-auto px-4 py-2 rounded-lg border border-pink-300 bg-pink-50 hover:bg-pink-100 disabled:opacity-50 text-pink-900 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Carga Masiva</span>
-          </button>
         </div>
       </section>
 
       {/* Catalog Search & Table */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[260px] max-w-md">
+      <section aria-labelledby="medicine-catalog-title" className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 p-4 sm:px-5">
+          <div>
+            <h2 id="medicine-catalog-title" className="text-base font-bold text-slate-900">Catálogo</h2>
+            <p className="text-xs text-slate-600">{filteredMedicines.length} de {medicines.length} medicamentos</p>
+          </div>
+          <div className="relative w-full sm:max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por ID, DIGEMID, nombre, laboratorio o código de barras..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-300 text-xs text-slate-900"
+              aria-label="Buscar en el catálogo"
+              placeholder="Buscar por nombre, código o laboratorio…"
+              className="h-11 w-full rounded-full border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-pink-600"
             />
           </div>
-          <span className="text-xs text-slate-500">
-            Mostrando {filteredMedicines.length} de {medicines.length} medicamentos (clic en fila para editar)
-          </span>
         </div>
 
         <div className="overflow-x-auto">
@@ -680,6 +643,14 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
+              {filteredMedicines.length === 0 && (
+                <tr>
+                  <td colSpan={12} className="px-4 py-10 text-center text-sm text-slate-600">
+                    <Boxes aria-hidden="true" className="mx-auto mb-3 size-8 text-slate-400" />
+                    {medicines.length === 0 ? 'Todavía no hay medicamentos en el catálogo.' : 'No hay medicamentos que coincidan con la búsqueda.'}
+                  </td>
+                </tr>
+              )}
               {filteredMedicines.map((med) => {
                 const isSelected = selectedExistingId === med.id;
                 return (
@@ -750,94 +721,6 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
           </table>
         </div>
       </section>
-
-      {/* Modal: Carga Masiva CSV / Excel */}
-      {showBulkModal && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bulk-modal-title"
-        >
-          <div className="w-full max-w-2xl bg-white rounded-xl border border-slate-200 p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 id="bulk-modal-title" className="text-lg font-bold text-slate-900">
-                Carga Masiva de Medicamentos (CSV / Excel)
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowBulkModal(false)}
-                aria-label="Cerrar carga masiva"
-                className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-600">
-              Suba un archivo CSV exportado desde Excel o pegue las filas debajo. El sistema generará automáticamente los códigos correlativos consecutivos.
-            </p>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={handleDownloadCSVTemplate}
-                className="px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800 flex items-center gap-1.5 cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                <span>Descargar Plantilla CSV</span>
-              </button>
-
-              <input
-                ref={csvFileInputRef}
-                type="file"
-                accept=".csv,text/csv"
-                onChange={handleCSVFileUpload}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => csvFileInputRef.current?.click()}
-                className="px-3 py-2 rounded-lg border border-pink-300 bg-pink-50 hover:bg-pink-100 text-xs font-semibold text-pink-900 flex items-center gap-1.5 cursor-pointer"
-              >
-                <Upload className="w-4 h-4" />
-                <span>Seleccionar Archivo CSV</span>
-              </button>
-            </div>
-
-            <div>
-              <label htmlFor="bulk-csv-text" className="block text-xs font-medium text-slate-600 mb-1">
-                Contenido CSV (o pegue desde Excel)
-              </label>
-              <textarea
-                id="bulk-csv-text"
-                rows={7}
-                value={csvText}
-                onChange={(e) => setCsvText(e.target.value)}
-                placeholder="Nombre,DIGEMID,CodigoBarras,Laboratorio,AccionTerapeutica,Stock,UM,PrecioCompra,PrecioUnidad,PrecioBlister,UnidBlister,PrecioCaja,UnidCaja,Descuento,Lote,Vencimiento"
-                className="w-full p-3 rounded-lg border border-slate-300 font-mono text-xs text-slate-900"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowBulkModal(false)}
-                className="px-4 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmBulkImport}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-              >
-                Importar Medicamentos
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

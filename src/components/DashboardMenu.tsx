@@ -18,6 +18,7 @@ export const DashboardMenu: React.FC<DashboardMenuProps> = ({
   onSelectModule,
   onOpenExpiryModal,
 }) => {
+  const isAdmin = currentUser.role === 'ADMIN';
   const today = formatDateISO();
 
   const todaySalesTotal = state.sales
@@ -39,15 +40,15 @@ export const DashboardMenu: React.FC<DashboardMenuProps> = ({
             Hola, {currentUser.fullName || currentUser.username}
           </h1>
           <p className="mt-2 text-sm text-pink-100">
-            {currentUser.role === 'ADMIN' ? 'Administrador' : 'Vendedor / Cajero'}
+            {isAdmin ? 'Administrador' : 'Vendedor'}
           </p>
           <button
             type="button"
-            onClick={() => onSelectModule('ventas')}
+            onClick={() => onSelectModule(isAdmin ? 'medicamentos' : 'ventas')}
             className="mt-7 inline-flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl bg-white px-5 font-semibold text-[#751447] transition-colors hover:bg-pink-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
           >
-            <ShoppingCart aria-hidden="true" className="size-5" />
-            Ir a ventas
+            {isAdmin ? <Pill aria-hidden="true" className="size-5" /> : <ShoppingCart aria-hidden="true" className="size-5" />}
+            {isAdmin ? 'Registrar medicamentos' : 'Ir a ventas'}
           </button>
         </div>
 

@@ -9,7 +9,9 @@ import {
   Printer,
   Receipt,
   Search,
+  ShoppingCart,
   Trash2,
+  UserRound,
   Wallet,
   X,
 } from 'lucide-react';
@@ -67,7 +69,7 @@ export const PosModule: React.FC<PosModuleProps> = ({
   const [saleDate, setSaleDate] = useState(today);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('EFECTIVO');
   const [clientDoc, setClientDoc] = useState('');
-  const [clientName, setClientName] = useState('CLIENTE VARIOS');
+  const [clientName, setClientName] = useState('');
   const [comment, setComment] = useState('');
   const [clientFeedback, setClientFeedback] = useState('');
 
@@ -184,10 +186,7 @@ export const PosModule: React.FC<PosModuleProps> = ({
   const handleSearchClient = () => {
     setClientFeedback('');
     const doc = clientDoc.trim();
-    if (!doc) {
-      setClientName('CLIENTE VARIOS');
-      return;
-    }
+    if (!doc) return;
     const found = state.clients.find((c) => c.docNumber === doc);
     if (found) {
       setClientName(found.name);
@@ -297,7 +296,7 @@ export const PosModule: React.FC<PosModuleProps> = ({
       date: saleDate,
       paymentMethod,
       clientDoc: clientDoc.trim() || '00000000',
-      clientName: clientName.trim() || 'CLIENTE VARIOS',
+      clientName: clientName.trim(),
       comment,
       items: cart,
       amountPaid: parsedPaid >= cartTotal ? parsedPaid : cartTotal,
@@ -305,6 +304,9 @@ export const PosModule: React.FC<PosModuleProps> = ({
 
     setShowPayModal(false);
     setCart([]);
+    setClientDoc('');
+    setClientName('');
+    setClientFeedback('');
     setComment('');
     setTicketSale(created);
     setPosNotice({ type: 'success', text: `Venta ${created.correlative} registrada correctamente.` });
@@ -371,22 +373,20 @@ export const PosModule: React.FC<PosModuleProps> = ({
   }, [state.sales, state.expenses, state.cashSession.openingBalance, today]);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-6 py-3.5 pb-16 space-y-3">
+    <div className="mx-auto max-w-[1440px] space-y-4 px-3 pt-4 pb-20 sm:px-6">
       {/* Cabecera POS */}
-      <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl bg-[#2c1028] bg-[radial-gradient(ellipse_at_top_right,#82345d,transparent_70%)] px-5 py-4 text-white shadow-sm sm:px-6">
         <div className="flex flex-wrap items-center gap-4">
           <div>
-            <p className="text-xs text-slate-500">Cajero / Atención activa</p>
-            <h1 className="text-base font-bold text-slate-900">
-              Hola, {currentUser.fullName} ({currentUser.username})
-            </h1>
+            <h1 className="text-2xl font-bold tracking-tight">Ventas</h1>
+            <p className="mt-0.5 text-sm text-pink-100">{currentUser.fullName || currentUser.username}</p>
           </div>
 
           <span
-            className={`px-3 py-1 rounded-lg border text-xs font-bold ${
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${
               state.cashSession.isOpen
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                : 'bg-red-50 border-red-200 text-red-700'
+                ? 'bg-emerald-100 text-emerald-900'
+                : 'bg-red-100 text-red-900'
             }`}
           >
             {state.cashSession.isOpen ? 'CAJA ABIERTA' : 'CAJA CERRADA'}
@@ -395,7 +395,7 @@ export const PosModule: React.FC<PosModuleProps> = ({
 
         <div className="flex flex-wrap items-center gap-3">
           <div>
-            <label htmlFor="pos-receipt-type" className="block text-[11px] font-medium text-slate-500">
+            <label htmlFor="pos-receipt-type" className="mb-1 block text-xs font-medium text-pink-100">
               Comprobante
             </label>
             <select
@@ -410,9 +410,9 @@ export const PosModule: React.FC<PosModuleProps> = ({
             </select>
           </div>
 
-          <div className="px-3.5 py-1.5 rounded-lg bg-pink-50 border border-pink-200">
-            <span className="block text-[10px] font-semibold text-pink-700">N° CORRELATIVO</span>
-            <span className="text-base font-mono font-bold text-pink-950">{nextCorrelative}</span>
+          <div className="rounded-2xl bg-white/10 px-4 py-2 ring-1 ring-inset ring-white/15">
+            <span className="block text-xs font-medium text-pink-100">N° correlativo</span>
+            <span className="text-base font-semibold tabular-nums">{nextCorrelative}</span>
           </div>
         </div>
       </div>
@@ -440,10 +440,13 @@ export const PosModule: React.FC<PosModuleProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left/Center Main POS Workspace */}
-        <div className="lg:col-span-9 space-y-3">
+        <div className="min-w-0 space-y-4 lg:col-span-8 xl:col-span-9">
           {/* Datos del Cliente */}
-          <section className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5">
-            <h2 className="text-xs font-bold tracking-wide text-slate-600">Datos del Cliente y Pago</h2>
+          <section className="space-y-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <UserRound aria-hidden="true" className="size-4 text-pink-700" />
+              Cliente y pago
+            </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3">
               <div className="md:col-span-2">
                 <label htmlFor="pos-date" className="block text-xs font-medium text-slate-600 mb-1">
@@ -537,12 +540,13 @@ export const PosModule: React.FC<PosModuleProps> = ({
           </section>
 
           {/* Buscador y Selección de Medicamento */}
-          <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-slate-200" style={{ minHeight: '340px' }}>
+          <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+            <div className="grid grid-cols-1 divide-y divide-slate-200 md:min-h-72 md:grid-cols-12 md:divide-x md:divide-y-0">
 
               {/* Panel izquierdo: lista de medicamentos */}
               <div className="md:col-span-4 flex flex-col">
-                <div className="p-3 border-b border-slate-200 space-y-2">
+                <div className="space-y-2 border-b border-slate-200 bg-slate-50/80 p-3 sm:p-4">
+                  <h2 className="text-sm font-bold text-slate-900">Medicamentos</h2>
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
                       <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -553,7 +557,8 @@ export const PosModule: React.FC<PosModuleProps> = ({
                         onChange={(e) => setSearchQuery(e.target.value)}
                         onKeyDown={handleScanKeyDown}
                         placeholder="Buscar medicamento..."
-                        className="w-full h-8 pl-8 pr-2.5 rounded-lg border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
+                        aria-label="Buscar medicamento"
+                        className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-8 pr-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-pink-500"
                       />
                     </div>
                     <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer select-none shrink-0">
@@ -781,9 +786,13 @@ export const PosModule: React.FC<PosModuleProps> = ({
           </section>
 
           {/* Tabla de Carrito de Venta */}
-          <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">Carrito de Venta ({cart.length} ítems)</h2>
+          <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <ShoppingCart aria-hidden="true" className="size-4 text-pink-700" />
+                Carrito de venta
+                <span className="rounded-full bg-pink-50 px-2 py-0.5 text-xs text-pink-800">{cart.length} ítems</span>
+              </h2>
               {cart.length > 0 && (
                 <button
                   type="button"
@@ -850,11 +859,11 @@ export const PosModule: React.FC<PosModuleProps> = ({
         </div>
 
         {/* Right Side Action & Payment Panel */}
-        <aside className="lg:col-span-3 space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-            <div className="pb-4 border-b border-slate-200">
-              <span className="text-xs font-medium text-slate-500">Total Actual de Venta</span>
-              <p className="text-3xl font-extrabold font-mono tabular-nums text-slate-900 mt-1">
+        <aside aria-label="Cobro y caja" className="lg:sticky lg:top-20 lg:col-span-4 xl:col-span-3">
+          <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="rounded-2xl bg-[#2c1028] bg-[radial-gradient(ellipse_at_top_right,#683453,transparent_75%)] p-4 text-white">
+              <h2 className="text-sm font-medium text-pink-100">Total de la venta</h2>
+              <p className="mt-1 break-words text-3xl font-bold tracking-tight tabular-nums">
                 {formatPEN(cartTotal)}
               </p>
             </div>
@@ -862,13 +871,13 @@ export const PosModule: React.FC<PosModuleProps> = ({
             <button
               type="button"
               onClick={handleOpenPayModal}
-              className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-emerald-700 px-4 text-sm font-bold text-white transition-colors hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               <Calculator className="w-4 h-4" />
               <span>Registrar Venta</span>
             </button>
 
-            <div className="space-y-2.5 pt-2">
+            <div className="space-y-2 border-t border-slate-100 pt-3">
               <button
                 type="button"
                 onClick={() => {
@@ -904,12 +913,10 @@ export const PosModule: React.FC<PosModuleProps> = ({
       </div>
 
       {/* Fixed Bottom Sales Total Bar */}
-      <div className="fixed bottom-[var(--bottom-nav-height,0px)] inset-x-0 z-30 bg-slate-900 text-white border-t border-slate-800 px-6 py-2.5 flex items-center justify-between no-print">
-        <span className="text-xs text-slate-300">
-          {state.config.boticaName} · Comprobante activo: {nextCorrelative}
-        </span>
-        <div className="text-sm md:text-base font-bold font-mono tabular-nums text-emerald-400">
-          TOTAL VENDIDO HOY: {formatPEN(todaySalesTotal)}
+      <div className="no-print pointer-events-none fixed inset-x-0 bottom-[var(--bottom-nav-height,0px)] z-30 flex justify-end px-3 pb-2 sm:px-6">
+        <div className="rounded-full bg-slate-900 px-4 py-2 text-xs text-white shadow-md sm:text-sm">
+          <span className="text-slate-200">Vendido hoy</span>
+          <span className="ml-2 font-bold tabular-nums text-emerald-300">{formatPEN(todaySalesTotal)}</span>
         </div>
       </div>
 

@@ -16,8 +16,6 @@ export const LABORATORIES = [
   'Albis',
 ];
 
-export const LOGIN_PHARMACY_VISUAL = '/src/assets/images/pharmacy_login_visual_1795904912792.jpg';
-
 export function createSeedState(): BoticaState {
   const today = formatDateISO();
   const threeDaysAgo = addDaysISO(today, -3);
@@ -45,15 +43,6 @@ export function createSeedState(): BoticaState {
         password: '1234',
         fullName: "Botica Q'ori Farma",
         role: 'ADMIN',
-        active: true,
-        createdAt: threeDaysAgo,
-      },
-      {
-        id: 'usr-vendedor',
-        username: 'VENDEDOR',
-        password: '1234',
-        fullName: 'Lucía Paredes Rojas',
-        role: 'VENDEDOR',
         active: true,
         createdAt: threeDaysAgo,
       },

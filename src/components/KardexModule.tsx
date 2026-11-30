@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ClipboardList,
   Download,
+  Package,
   Printer,
   Search,
   ShoppingBag,
@@ -23,6 +24,13 @@ interface KardexModuleProps {
   state: BoticaState;
 }
 
+const STOCK_FILTERS = [
+  { value: 'ALL', label: 'Todos', range: 'Catálogo completo', tone: 'border-slate-200 bg-slate-50 text-slate-800' },
+  { value: 'CRITICO', label: 'Crítico', range: '0–10 unidades', tone: 'border-red-200 bg-red-50 text-red-800' },
+  { value: 'RESERVA', label: 'Reserva', range: '11–30 unidades', tone: 'border-amber-200 bg-amber-50 text-amber-900' },
+  { value: 'OPTIMO', label: 'Óptimo', range: 'Más de 30 unidades', tone: 'border-emerald-200 bg-emerald-50 text-emerald-900' },
+] as const;
+
 export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
   const [activeTab, setActiveTab] = useState<'STOCK' | 'EXPIRING'>('STOCK');
   const [searchQuery, setSearchQuery] = useState('');
@@ -31,6 +39,8 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
   const [showOrderModal, setShowOrderModal] = useState(false);
 
   const summaryRows = useMemo(() => buildKardexSummary(state), [state]);
+  const stockCounts = { ALL: summaryRows.length, CRITICO: 0, RESERVA: 0, OPTIMO: 0 };
+  for (const row of summaryRows) stockCounts[row.stockLevel]++;
   const expiringRows = useMemo(
     () => getExpiringLots(state.medicines, state.config.expiryAlertDays, formatDateISO()),
     [state.medicines, state.config.expiryAlertDays]
@@ -114,20 +124,23 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-6 py-5 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4 no-print">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Control de Stock</h1>
-          <p className="text-xs text-slate-500">
-            Control valorizado de entradas, salidas, niveles de reposición y lotes por vencer.
-          </p>
+    <div className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 sm:px-6">
+      <header className="no-print flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#2c1028] bg-[radial-gradient(ellipse_at_top_right,#82345d,transparent_70%)] p-5 text-white shadow-sm sm:px-6">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white/10">
+            <Package aria-hidden="true" className="size-5 text-pink-100" />
+          </span>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Control de Stock</h1>
+            <p className="mt-0.5 text-sm text-pink-100">Inventario, reposición y vencimientos</p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-white/10 px-4 text-xs font-semibold text-white ring-1 ring-inset ring-white/30 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white"
           >
             <Printer className="w-4 h-4" />
             <span>Imprimir</span>
@@ -136,106 +149,77 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
           <button
             type="button"
             onClick={() => setShowOrderModal(true)}
-            className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-pink-900 hover:bg-pink-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <ShoppingBag className="w-4 h-4" />
             <span>Generar Orden de Compra</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Tabs & Filters */}
-      <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-4 no-print">
+      <section className="no-print space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="inline-flex p-1 bg-slate-100 rounded-xl">
+          <div className="inline-flex rounded-full bg-slate-100 p-1">
             <button
               type="button"
               onClick={() => setActiveTab('STOCK')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer ${
+              aria-pressed={activeTab === 'STOCK'}
+              className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-full px-3 text-xs font-bold transition-colors ${
                 activeTab === 'STOCK' ? 'bg-white text-pink-700 shadow-sm' : 'text-slate-600'
               }`}
             >
               <ClipboardList className="w-4 h-4" />
-              <span>STOCK</span>
+              <span>Inventario</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('EXPIRING')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer ${
+              aria-pressed={activeTab === 'EXPIRING'}
+              className={`flex min-h-10 cursor-pointer items-center gap-2 rounded-full px-3 text-xs font-bold transition-colors ${
                 activeTab === 'EXPIRING' ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-600'
               }`}
             >
               <AlertTriangle className="w-4 h-4" />
-              <span>MEDICAMENTOS POR VENCER ({expiringRows.length})</span>
+              <span>Vencimientos ({expiringRows.length})</span>
             </button>
           </div>
 
-          <div className="relative flex-1 min-w-[240px] max-w-sm">
+          <div className="relative w-full sm:max-w-sm">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar por código o nombre..."
-              className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-300 text-xs"
+              aria-label="Buscar en inventario"
+              placeholder={activeTab === 'STOCK' ? 'Buscar por código o nombre…' : 'Buscar por código, nombre o lote…'}
+              className="h-11 w-full rounded-full border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm focus-visible:outline-2 focus-visible:outline-pink-600"
             />
           </div>
         </div>
 
         {activeTab === 'STOCK' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-slate-500 mr-1">Filtrar estado de stock:</span>
-            <button
-              type="button"
-              onClick={() => setStockFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                stockFilter === 'ALL'
-                  ? 'bg-slate-900 border-slate-900 text-white'
-                  : 'bg-white border-slate-300 text-slate-700'
-              }`}
-            >
-              Todos ({summaryRows.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStockFilter('CRITICO')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                stockFilter === 'CRITICO'
-                  ? 'bg-red-600 border-red-600 text-white'
-                  : 'bg-red-50 border-red-200 text-red-800'
-              }`}
-            >
-              Crítico (0 - 10)
-            </button>
-            <button
-              type="button"
-              onClick={() => setStockFilter('RESERVA')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                stockFilter === 'RESERVA'
-                  ? 'bg-amber-600 border-amber-600 text-white'
-                  : 'bg-amber-50 border-amber-200 text-amber-800'
-              }`}
-            >
-              Reserva (11 - 30)
-            </button>
-            <button
-              type="button"
-              onClick={() => setStockFilter('OPTIMO')}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
-                stockFilter === 'OPTIMO'
-                  ? 'bg-emerald-600 border-emerald-600 text-white'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              }`}
-            >
-              Óptimo (&gt; 30)
-            </button>
+          <div role="group" aria-label="Filtrar por nivel de stock" className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+            {STOCK_FILTERS.map(({ value, label, range, tone }) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setStockFilter(value)}
+                aria-pressed={stockFilter === value}
+                className={`cursor-pointer rounded-2xl border p-3 text-left transition-shadow hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-700 aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-current ${tone}`}
+              >
+                <span className="block text-xs font-semibold">{label}</span>
+                <span className="block text-2xl font-bold tabular-nums">{stockCounts[value]}</span>
+                <span className="block text-xs">{range}</span>
+              </button>
+            ))}
           </div>
         )}
       </section>
 
       {/* Main Kardex Table */}
       {activeTab === 'STOCK' ? (
-        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
@@ -252,6 +236,14 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
+                {filteredStockRows.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-10 text-center text-sm text-slate-600">
+                      <Package aria-hidden="true" className="mx-auto mb-3 size-8 text-slate-400" />
+                      {summaryRows.length === 0 ? 'Todavía no hay medicamentos registrados.' : 'No hay medicamentos que coincidan con los filtros.'}
+                    </td>
+                  </tr>
+                )}
                 {filteredStockRows.map((row) => {
                   const badge =
                     row.stockLevel === 'CRITICO'
@@ -278,7 +270,19 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
                         {row.medicineId}
                       </td>
                       <td className="py-2.5 px-4 font-mono text-slate-600">{row.digemidCode}</td>
-                      <td className="py-2.5 px-4 font-medium text-slate-900">{row.name}</td>
+                      <td className="py-2.5 px-4 font-medium text-slate-900">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setSelectedMedHistoryId(row.medicineId);
+                          }}
+                          aria-label={`Ver movimientos de ${row.name}`}
+                          className="cursor-pointer text-left text-pink-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-700"
+                        >
+                          {row.name}
+                        </button>
+                      </td>
                       <td className="py-2.5 px-4 text-slate-600">{row.unitMeasure}</td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700">
                         {row.initialInventory}
@@ -305,7 +309,7 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
           </div>
         </section>
       ) : (
-        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
@@ -320,6 +324,13 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
+                {filteredExpiringRows.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-600">
+                      {expiringRows.length === 0 ? 'No hay lotes vencidos ni próximos a vencer.' : 'No hay lotes que coincidan con la búsqueda.'}
+                    </td>
+                  </tr>
+                )}
                 {filteredExpiringRows.map((row) => (
                   <tr key={`${row.medicineId}-${row.lotId}`} className="hover:bg-slate-50">
                     <td className="py-2.5 px-4 font-mono">{row.medicineId}</td>
