@@ -5,6 +5,7 @@ export interface UserAccount {
   username: string;
   password: string;
   fullName: string;
+  email?: string;
   role: UserRole;
   active: boolean;
   createdAt: string;

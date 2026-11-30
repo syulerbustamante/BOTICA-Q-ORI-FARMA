@@ -48,10 +48,10 @@ interface PosModuleProps {
     comment: string;
     items: SaleItem[];
     amountPaid: number;
-  }) => Sale;
-  onVoidSale: (correlative: string, reason: string) => { ok: boolean; message: string };
-  onRegisterExpense: (expense: Omit<PettyCashExpense, 'id' | 'timestamp' | 'username'>) => void;
-  onToggleCashSession: (action: 'CLOSE' | 'OPEN', openingBalance?: number) => void;
+  }) => Promise<Sale>;
+  onVoidSale: (correlative: string, reason: string) => Promise<{ ok: boolean; message: string }>;
+  onRegisterExpense: (expense: Omit<PettyCashExpense, 'id' | 'timestamp' | 'username'>) => void | Promise<boolean>;
+  onToggleCashSession: (action: 'CLOSE' | 'OPEN', openingBalance?: number) => void | Promise<boolean>;
 }
 
 export const PosModule: React.FC<PosModuleProps> = ({
@@ -284,14 +284,14 @@ export const PosModule: React.FC<PosModuleProps> = ({
   const parsedPaid = Number(amountPaidInput) || 0;
   const computedChange = calculateChange(cartTotal, parsedPaid);
 
-  const handleConfirmPayment = (e: React.FormEvent) => {
+  const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (paymentMethod === 'EFECTIVO' && parsedPaid < cartTotal) {
       setPosNotice({ type: 'error', text: 'El monto recibido es menor al total a pagar.' });
       return;
     }
 
-    const created = onCompleteSale({
+    const created = await onCompleteSale({
       receiptType,
       date: saleDate,
       paymentMethod,
@@ -300,7 +300,11 @@ export const PosModule: React.FC<PosModuleProps> = ({
       comment,
       items: cart,
       amountPaid: parsedPaid >= cartTotal ? parsedPaid : cartTotal,
+    }).catch((error: Error) => {
+      setPosNotice({ type: 'error', text: error.message });
+      return null;
     });
+    if (!created) return;
 
     setShowPayModal(false);
     setCart([]);
@@ -318,25 +322,26 @@ export const PosModule: React.FC<PosModuleProps> = ({
     return state.sales.find((s) => s.correlative.toUpperCase() === q) || null;
   }, [state.sales, voidSearchCode]);
 
-  const handleConfirmVoid = () => {
+  const handleConfirmVoid = async () => {
     if (!voidSearchCode.trim()) return;
-    const res = onVoidSale(voidSearchCode.trim(), voidReason.trim() || 'Anulación desde POS');
+    const res = await onVoidSale(voidSearchCode.trim(), voidReason.trim() || 'Anulación desde POS');
     setVoidFeedback(res.message);
     if (res.ok) {
       setVoidSearchCode('');
     }
   };
 
-  const handleAddExpense = (e: React.FormEvent) => {
+  const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Number(expenseAmount);
     if (!expenseConcept.trim() || Number.isNaN(amt) || amt <= 0) return;
-    onRegisterExpense({
+    const saved = await onRegisterExpense({
       date: today,
       concept: expenseConcept.trim(),
       category: expenseCategory,
       amount: round2(amt),
     });
+    if (saved === false) return;
     setExpenseConcept('');
     setExpenseAmount('');
     setShowExpenseModal(false);
@@ -1362,8 +1367,8 @@ export const PosModule: React.FC<PosModuleProps> = ({
               {state.cashSession.isOpen ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    onToggleCashSession('CLOSE');
+                  onClick={async () => {
+                    if (await onToggleCashSession('CLOSE') === false) return;
                     setShowCashCloseModal(false);
                   }}
                   className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
@@ -1373,8 +1378,8 @@ export const PosModule: React.FC<PosModuleProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    onToggleCashSession('OPEN', Number(reopenBalance) || 200);
+                  onClick={async () => {
+                    if (await onToggleCashSession('OPEN', Number(reopenBalance) || 200) === false) return;
                     setShowCashCloseModal(false);
                   }}
                   className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"

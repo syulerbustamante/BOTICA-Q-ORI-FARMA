@@ -21,9 +21,9 @@ interface MedicinesModuleProps {
   medicines: Medicine[];
   nextMedicineNumber: number;
   userRole: UserRole;
-  onAddMedicine: (med: Medicine) => void;
-  onUpdateMedicine: (med: Medicine) => void;
-  onDeleteMedicine: (id: string) => void;
+  onAddMedicine: (med: Medicine) => void | Promise<boolean>;
+  onUpdateMedicine: (med: Medicine) => void | Promise<boolean>;
+  onDeleteMedicine: (id: string) => void | Promise<boolean>;
 }
 
 interface FormState {
@@ -184,7 +184,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
     };
   };
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     if (!isAdmin) return;
     if (selectedExistingId) {
       setFeedback({
@@ -195,27 +195,27 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
     }
     const med = buildMedicineFromForm(true);
     if (!med) return;
-    onAddMedicine(med);
+    if (await onAddMedicine(med) === false) return;
     setFeedback({ type: 'ok', text: `Medicamento ${med.id} (${med.name}) registrado con éxito.` });
     setForm(buildEmptyForm(nextMedicineNumber + 1));
   };
 
-  const handleModify = () => {
+  const handleModify = async () => {
     if (!isAdmin || !selectedExistingId) return;
     const existing = medicines.find((m) => m.id === selectedExistingId);
     if (!existing) return;
     const med = buildMedicineFromForm(false, existing);
     if (!med) return;
-    onUpdateMedicine(med);
+    if (await onUpdateMedicine(med) === false) return;
     setFeedback({ type: 'ok', text: `Medicamento ${med.id} actualizado correctamente.` });
   };
 
-  const handleDeactivate = () => {
+  const handleDeactivate = async () => {
     if (!isAdmin || !selectedExistingId) return;
     const existing = medicines.find((m) => m.id === selectedExistingId);
     if (!existing) return;
     const updated = { ...existing, active: !existing.active };
-    onUpdateMedicine(updated);
+    if (await onUpdateMedicine(updated) === false) return;
     setForm((prev) => ({ ...prev, active: updated.active }));
     setFeedback({
       type: 'ok',
@@ -223,9 +223,9 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
     });
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!isAdmin || !selectedExistingId) return;
-    onDeleteMedicine(selectedExistingId);
+    if (await onDeleteMedicine(selectedExistingId) === false) return;
     setFeedback({ type: 'ok', text: `Registro ${selectedExistingId} eliminado del catálogo.` });
     handleClear();
   };

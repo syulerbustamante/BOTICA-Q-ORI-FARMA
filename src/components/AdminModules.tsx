@@ -8,13 +8,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { BoticaState, Client, Supplier, UserAccount, UserRole } from '../types';
+import { BoticaState, Client, Supplier, UserAccount } from '../types';
 import { formatDateISO } from '../utils/pharmacyLogic';
 
 interface SuppliersViewProps {
   suppliers: Supplier[];
-  onSaveSupplier: (sup: Supplier) => void;
-  onDeleteSupplier: (id: string) => void;
+  onSaveSupplier: (sup: Supplier) => void | Promise<boolean>;
+  onDeleteSupplier: (id: string) => void | Promise<boolean>;
 }
 
 export const SuppliersView: React.FC<SuppliersViewProps> = ({
@@ -37,19 +37,20 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
     setAddress('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ruc.trim() || !businessName.trim()) {
       setNotice('RUC y Razón Social son obligatorios.');
       return;
     }
-    onSaveSupplier({
+    const saved = await onSaveSupplier({
       id: editingId || `sup-${Date.now()}`,
       ruc: ruc.trim(),
       businessName: businessName.trim().toUpperCase(),
       phone: phone.trim(),
       address: address.trim(),
     });
+    if (saved === false) return;
     setNotice(editingId ? 'Proveedor actualizado.' : 'Proveedor registrado.');
     resetForm();
   };
@@ -195,8 +196,8 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
 
 interface ClientsViewProps {
   clients: Client[];
-  onSaveClient: (cli: Client) => void;
-  onDeleteClient: (id: string) => void;
+  onSaveClient: (cli: Client) => void | Promise<boolean>;
+  onDeleteClient: (id: string) => void | Promise<boolean>;
 }
 
 export const ClientsView: React.FC<ClientsViewProps> = ({
@@ -219,19 +220,20 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
     setAddress('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!docNumber.trim() || !name.trim()) {
       setNotice('DNI/RUC y Nombres son obligatorios.');
       return;
     }
-    onSaveClient({
+    const saved = await onSaveClient({
       id: editingId || `cli-${Date.now()}`,
       docNumber: docNumber.trim(),
       name: name.trim().toUpperCase(),
       phone: phone.trim(),
       address: address.trim(),
     });
+    if (saved === false) return;
     setNotice(editingId ? 'Cliente actualizado.' : 'Cliente registrado.');
     resetForm();
   };
@@ -377,35 +379,33 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
 
 interface SettingsViewProps {
   state: BoticaState;
-  currentUser: UserAccount;
-  onSaveUser: (user: UserAccount) => void;
-  onDeleteUser: (id: string) => void;
+  onSaveUser: (user: UserAccount) => void | Promise<boolean>;
+  onDeleteUser: (id: string) => void | Promise<boolean>;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   state,
-  currentUser,
   onSaveUser,
   onDeleteUser,
 }) => {
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newFullName, setNewFullName] = useState('');
-  const [newRole, setNewRole] = useState<UserRole>('VENDEDOR');
   const [notice, setNotice] = useState('');
 
-  const handleCreateUser = (e: React.FormEvent) => {
+  const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUsername.trim() || !newPassword.trim() || !newFullName.trim()) return;
-    onSaveUser({
+    const saved = await onSaveUser({
       id: `usr-${Date.now()}`,
       username: newUsername.trim().toUpperCase(),
       password: newPassword.trim(),
       fullName: newFullName.trim(),
-      role: newRole,
+      role: 'VENDEDOR',
       active: true,
       createdAt: formatDateISO(),
     });
+    if (saved === false) return;
     setNewUsername('');
     setNewPassword('');
     setNewFullName('');
@@ -456,7 +456,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* Users Management */}
       <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
         <h2 className="text-sm font-bold text-slate-900">Gestión de Usuarios del Sistema</h2>
-        <form onSubmit={handleCreateUser} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <form onSubmit={handleCreateUser} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
           <div>
             <label htmlFor="usr-user" className="block text-xs font-medium text-slate-600 mb-1">
               Usuario
@@ -495,26 +495,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs"
             />
           </div>
-          <div>
-            <label htmlFor="usr-role" className="block text-xs font-medium text-slate-600 mb-1">
-              Rol
-            </label>
-            <select
-              id="usr-role"
-              value={newRole}
-              onChange={(e) => setNewRole(e.target.value as UserRole)}
-              className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
-            >
-              <option value="VENDEDOR">Vendedor</option>
-              <option value="ADMIN">Administrador</option>
-            </select>
-          </div>
           <button
             type="submit"
             className="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
-            <span>Crear Usuario</span>
+            <span>Crear vendedor</span>
           </button>
         </form>
 
@@ -524,6 +510,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <tr>
                 <th className="py-2.5 px-4">Usuario</th>
                 <th className="py-2.5 px-4">Nombre Completo</th>
+                <th className="py-2.5 px-4">Correo</th>
                 <th className="py-2.5 px-4">Rol</th>
                 <th className="py-2.5 px-4">Estado</th>
                 <th className="py-2.5 px-4 text-center">Acciones</th>
@@ -534,6 +521,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <tr key={u.id}>
                   <td className="py-2.5 px-4 font-mono font-bold">{u.username}</td>
                   <td className="py-2.5 px-4">{u.fullName}</td>
+                  <td className="py-2.5 px-4">{u.email || '—'}</td>
                   <td className="py-2.5 px-4 font-semibold">{u.role === 'ADMIN' ? 'Administrador' : 'Vendedor'}</td>
                   <td className="py-2.5 px-4">
                     <span
@@ -550,7 +538,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <div className="inline-flex gap-2">
                       <button
                         type="button"
-                        disabled={u.id === currentUser.id}
+                        disabled={u.role === 'ADMIN'}
                         onClick={() => onSaveUser({ ...u, active: !u.active })}
                         className="px-2.5 py-1 rounded border border-slate-300 text-xs font-medium disabled:opacity-40 cursor-pointer"
                       >
@@ -558,7 +546,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        disabled={u.id === currentUser.id}
+                        disabled={u.role === 'ADMIN'}
                         onClick={() => onDeleteUser(u.id)}
                         aria-label={`Eliminar usuario ${u.username}`}
                         className="p-1.5 rounded bg-red-50 text-red-700 disabled:opacity-40 cursor-pointer"

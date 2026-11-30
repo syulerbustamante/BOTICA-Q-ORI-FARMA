@@ -29,8 +29,8 @@ interface PurchasesModuleProps {
     receiptNumber: string;
     date: string;
     items: PurchaseItem[];
-  }) => Purchase;
-  onUpdatePurchase: (updated: Purchase) => void;
+  }) => Promise<Purchase>;
+  onUpdatePurchase: (updated: Purchase) => void | Promise<boolean>;
 }
 
 export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
@@ -113,7 +113,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
     [items]
   );
 
-  const handleSubmitPurchase = (e: React.FormEvent) => {
+  const handleSubmitPurchase = async (e: React.FormEvent) => {
     e.preventDefault();
     setNotice(null);
     if (!supplierName.trim()) {
@@ -129,7 +129,7 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
       return;
     }
 
-    const created = onRegisterPurchase({
+    const created = await onRegisterPurchase({
       supplierId: 'sup-manual',
       supplierRuc: supplierRuc.trim() || '-',
       supplierName: supplierName.trim(),
@@ -137,7 +137,11 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
       receiptNumber: receiptNumber.trim(),
       date: purchaseDate,
       items,
+    }).catch((error: Error) => {
+      setNotice({ type: 'err', text: error.message });
+      return null;
     });
+    if (!created) return;
 
     setItems([]);
     setReceiptNumber('');
@@ -200,13 +204,13 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
     setEditingRowId(null);
   };
 
-  const handleSaveAuditModification = () => {
+  const handleSaveAuditModification = async () => {
     if (!auditDraft) return;
     const finalPurchase: Purchase = {
       ...auditDraft,
       supplierName: auditDraft.supplierName.trim() || '-',
     };
-    onUpdatePurchase(finalPurchase);
+    if (await onUpdatePurchase(finalPurchase) === false) return;
     setNotice({
       type: 'ok',
       text: `Modificación crítica de compra ${finalPurchase.code} guardada. Inventario y lotes recalculados.`,

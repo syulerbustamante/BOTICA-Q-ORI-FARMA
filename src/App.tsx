@@ -16,6 +16,7 @@ import {
   ModuleKey,
   PettyCashExpense,
   Purchase,
+  Sale,
   Supplier,
   UserAccount,
 } from './types';
@@ -55,9 +56,20 @@ const PRIMARY_NAV: { module: ModuleKey; label: string }[] = [
   { module: 'reporte_utilidad', label: 'Reportes' },
 ];
 
-export default function App() {
-  const [state, setState] = useState<BoticaState>(() => loadBoticaState());
-  const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
+type CloudWorkspace = {
+  state: BoticaState;
+  currentUser: UserAccount;
+  run: <T>(action: string, payload?: unknown) => Promise<T>;
+  logout: () => void;
+  busy: boolean;
+  error: string;
+  dismissError: () => void;
+};
+
+export default function App({ cloud }: { cloud?: CloudWorkspace }) {
+  const [localState, setState] = useState<BoticaState>(() => cloud?.state ?? loadBoticaState());
+  const [localUser, setCurrentUser] = useState<UserAccount | null>(() => {
+    if (cloud) return null;
     const initial = loadBoticaState();
     const params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === '1') {
@@ -69,17 +81,19 @@ export default function App() {
     }
     return null;
   });
+  const state = cloud?.state ?? localState;
+  const currentUser = cloud?.currentUser ?? localUser;
 
   const [activeModule, setActiveModule] = useState<ModuleKey>('dashboard');
   const [showExpiryModal, setShowExpiryModal] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
-    return params.get('autostart') === '1';
+    return Boolean(cloud) || params.get('autostart') === '1';
   });
 
   // Persist state whenever it updates
   useEffect(() => {
-    saveBoticaState(state);
-  }, [state]);
+    if (!cloud) saveBoticaState(localState);
+  }, [localState, Boolean(cloud)]);
 
   // Keep document title synced with configured botica name
   useEffect(() => {
@@ -99,6 +113,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    if (cloud) return cloud.logout();
     setCurrentUser(null);
     saveActiveUserId(null);
     setActiveModule('dashboard');
@@ -125,7 +140,11 @@ export default function App() {
   };
 
   // Handlers
-  const handleCompleteSale: React.ComponentProps<typeof PosModule>['onCompleteSale'] = (saleInput) => {
+  const remoteChange = (action: string, input: unknown) =>
+    cloud!.run(action, input).then(() => true, () => false);
+
+  const handleCompleteSale: React.ComponentProps<typeof PosModule>['onCompleteSale'] = async (saleInput) => {
+    if (cloud) return cloud.run<Sale>('sale', saleInput);
     const res = applySaleToState(state, {
       ...saleInput,
       userId: currentUser.id,
@@ -135,7 +154,15 @@ export default function App() {
     return res.createdSale;
   };
 
-  const handleVoidSale = (correlative: string, reason: string) => {
+  const handleVoidSale = async (correlative: string, reason: string) => {
+    if (cloud) {
+      try {
+        const sale = await cloud.run<Sale>('voidSale', { correlative, reason });
+        return { ok: true, message: `Comprobante ${sale.correlative} anulado. Stock devuelto al inventario.` };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : 'No se pudo anular la venta.' };
+      }
+    }
     const res = voidSaleInState(state, correlative, currentUser.username, reason);
     if (!res.voidedSale) {
       return { ok: false, message: res.error || 'No se pudo anular la venta.' };
@@ -148,6 +175,7 @@ export default function App() {
   };
 
   const handleRegisterExpense = (exp: Omit<PettyCashExpense, 'id' | 'timestamp' | 'username'>) => {
+    if (cloud) return remoteChange('expense', exp);
     const newExp: PettyCashExpense = {
       ...exp,
       id: `exp-${Date.now()}`,
@@ -161,6 +189,7 @@ export default function App() {
   };
 
   const handleToggleCashSession = (action: 'CLOSE' | 'OPEN', openingBalance?: number) => {
+    if (cloud) return remoteChange('cash', { action, openingBalance });
     const nowIso = new Date().toISOString();
     setState((prev) => ({
       ...prev,
@@ -183,6 +212,7 @@ export default function App() {
 
   // Medicine CRUD
   const handleAddMedicine = (med: Medicine) => {
+    if (cloud) return remoteChange('addMedicine', med);
     setState((prev) => ({
       ...prev,
       config: { ...prev.config, nextMedicineNumber: prev.config.nextMedicineNumber + 1 },
@@ -191,6 +221,7 @@ export default function App() {
   };
 
   const handleUpdateMedicine = (med: Medicine) => {
+    if (cloud) return remoteChange('updateMedicine', med);
     setState((prev) => ({
       ...prev,
       medicines: prev.medicines.map((m) => (m.id === med.id ? med : m)),
@@ -198,6 +229,7 @@ export default function App() {
   };
 
   const handleDeleteMedicine = (id: string) => {
+    if (cloud) return remoteChange('deleteMedicine', id);
     setState((prev) => ({
       ...prev,
       medicines: prev.medicines.filter((m) => m.id !== id),
@@ -205,9 +237,10 @@ export default function App() {
   };
 
   // Purchases
-  const handleRegisterPurchase: React.ComponentProps<typeof PurchasesModule>['onRegisterPurchase'] = (
+  const handleRegisterPurchase: React.ComponentProps<typeof PurchasesModule>['onRegisterPurchase'] = async (
     input
   ) => {
+    if (cloud) return cloud.run<Purchase>('purchase', input);
     const res = applyPurchaseToState(state, {
       ...input,
       userId: currentUser.id,
@@ -218,11 +251,13 @@ export default function App() {
   };
 
   const handleUpdatePurchase = (updated: Purchase) => {
+    if (cloud) return remoteChange('updatePurchase', updated);
     setState((prev) => updatePurchaseInState(prev, updated, currentUser.username));
   };
 
   // Suppliers & Clients
   const handleSaveSupplier = (sup: Supplier) => {
+    if (cloud) return remoteChange('saveSupplier', sup);
     setState((prev) => {
       const exists = prev.suppliers.some((s) => s.id === sup.id);
       return {
@@ -235,6 +270,7 @@ export default function App() {
   };
 
   const handleDeleteSupplier = (id: string) => {
+    if (cloud) return remoteChange('deleteSupplier', id);
     setState((prev) => ({
       ...prev,
       suppliers: prev.suppliers.filter((s) => s.id !== id),
@@ -242,6 +278,7 @@ export default function App() {
   };
 
   const handleSaveClient = (cli: Client) => {
+    if (cloud) return remoteChange('saveClient', cli);
     setState((prev) => {
       const exists = prev.clients.some((c) => c.id === cli.id);
       return {
@@ -254,6 +291,7 @@ export default function App() {
   };
 
   const handleDeleteClient = (id: string) => {
+    if (cloud) return remoteChange('deleteClient', id);
     setState((prev) => ({
       ...prev,
       clients: prev.clients.filter((c) => c.id !== id),
@@ -262,7 +300,8 @@ export default function App() {
 
   // Settings & Users
   const handleSaveUser = (user: UserAccount) => {
-    if (!isAdmin) return;
+    if (!isAdmin || user.role !== 'VENDEDOR' || state.users.some((account) => account.id === user.id && account.role === 'ADMIN')) return;
+    if (cloud) return remoteChange('saveUser', user);
     setState((prev) => {
       const exists = prev.users.some((u) => u.id === user.id);
       return {
@@ -273,6 +312,8 @@ export default function App() {
   };
 
   const handleDeleteUser = (id: string) => {
+    if (!isAdmin || !state.users.some((user) => user.id === id && user.role === 'VENDEDOR')) return;
+    if (cloud) return remoteChange('deleteUser', id);
     setState((prev) => ({
       ...prev,
       users: prev.users.filter((u) => u.id !== id),
@@ -300,6 +341,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col [--bottom-nav-height:calc(4.25rem+env(safe-area-inset-bottom))] xl:[--bottom-nav-height:0px]">
+      {cloud?.error && <div role="alert" className="sticky top-0 z-50 flex justify-between gap-3 bg-red-50 p-3 text-sm text-red-900">
+        <span>{cloud.error}</span>
+        <button onClick={cloud.dismissError} type="button" className="underline">Cerrar</button>
+      </div>}
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 no-print">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 xl:gap-6">
@@ -359,6 +404,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
+              disabled={cloud?.busy}
               aria-label="Cerrar Sesión"
               className="h-9 px-3 rounded-lg border border-slate-200 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
@@ -446,7 +492,6 @@ export default function App() {
         {activeModule === 'configuraciones' && isAdmin && (
           <SettingsView
             state={state}
-            currentUser={currentUser}
             onSaveUser={handleSaveUser}
             onDeleteUser={handleDeleteUser}
           />

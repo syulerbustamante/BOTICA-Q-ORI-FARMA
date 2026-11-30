@@ -5,21 +5,36 @@ import { UserAccount } from '../types';
 interface LoginScreenProps {
   users: UserAccount[];
   onLogin: (user: UserAccount) => void;
+  onCloudLogin?: (username: string, password: string) => Promise<void>;
 }
 
-export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
+export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin, onCloudLogin }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [showHelp, setShowHelp] = useState(false);
+  const [pending, setPending] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pending) return;
     setError('');
     const cleanUser = username.trim().toUpperCase();
     if (!cleanUser || !password) {
       setError('Ingrese su usuario y contraseña para continuar.');
+      return;
+    }
+
+    if (onCloudLogin) {
+      setPending(true);
+      try {
+        await onCloudLogin(username, password);
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'No se pudo acceder a la botica.');
+      } finally {
+        setPending(false);
+      }
       return;
     }
 
@@ -56,7 +71,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label htmlFor="login-username" className="mb-1.5 block text-sm font-medium text-slate-700">Usuario</label>
+            <label htmlFor="login-username" className="mb-1.5 block text-sm font-medium text-slate-700">{onCloudLogin ? 'Usuario o correo' : 'Usuario'}</label>
             <input
               id="login-username"
               type="text"
@@ -75,6 +90,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
+
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Ingresa tu contraseña"
@@ -93,22 +109,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ users, onLogin }) => {
           {error && (
             <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800">{error}</p>
           )}
+
           <button
             type="submit"
+            disabled={pending}
             className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-pink-600 text-sm font-semibold text-white transition-colors hover:bg-pink-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pink-600"
           >
             <LogIn aria-hidden="true" className="size-4" />
-            Ingresar
+            {pending ? 'Conectando…' : 'Ingresar'}
           </button>
         </form>
-        <button
+        {!onCloudLogin && <button
           type="button"
           onClick={() => setShowHelp(true)}
           className="mx-auto mt-4 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-pink-600"
         >
           <HelpCircle aria-hidden="true" className="size-4" />
           Ayuda de acceso
-        </button>
+        </button>}
       </main>
 
       {showHelp && (

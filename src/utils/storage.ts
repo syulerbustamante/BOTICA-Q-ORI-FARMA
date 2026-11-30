@@ -5,6 +5,17 @@ const STORAGE_KEY = 'boticapro_erp_state_v1';
 const SESSION_USER_KEY = 'boticapro_active_user_id_v1';
 const CATALOG_CLEARED_KEY = 'qori_catalog_cleared_v1';
 
+export function readLocalBackup(): BoticaState | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const state = JSON.parse(raw) as BoticaState;
+    return state?.config && Array.isArray(state.medicines) ? state : null;
+  } catch {
+    return null;
+  }
+}
+
 export function loadBoticaState(): BoticaState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
