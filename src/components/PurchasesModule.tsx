@@ -377,10 +377,21 @@ export const PurchasesModule: React.FC<PurchasesModuleProps> = ({
                   className="w-full h-10 px-3 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900"
                 >
                   <option value="">Seleccionar medicamento</option>
-                  {state.medicines.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.id} · {m.name} (Stock: {m.stock})
-                    </option>
+                  {Object.entries(
+                    state.medicines.reduce<Record<string, typeof state.medicines>>((acc, m) => {
+                      const cat = m.description?.trim() || 'Sin categoría';
+                      if (!acc[cat]) acc[cat] = [];
+                      acc[cat].push(m);
+                      return acc;
+                    }, {})
+                  ).map(([category, meds]) => (
+                    <optgroup key={category} label={category}>
+                      {meds.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.id} · {m.name} (Stock: {m.stock})
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </div>
