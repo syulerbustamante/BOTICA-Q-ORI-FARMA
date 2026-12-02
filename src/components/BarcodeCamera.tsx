@@ -6,6 +6,13 @@ interface BarcodeCameraProps {
   onClose: () => void;
 }
 
+const cameraConstraints: MediaTrackConstraints & { focusMode: ConstrainDOMString } = {
+  facingMode: { ideal: 'environment' },
+  width: { ideal: 1280 },
+  height: { ideal: 720 },
+  focusMode: { ideal: 'continuous' },
+};
+
 export function BarcodeCamera({ onScan, onClose }: BarcodeCameraProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const preview = useRef<HTMLVideoElement>(null);
@@ -32,19 +39,23 @@ export function BarcodeCamera({ onScan, onClose }: BarcodeCameraProps) {
         return;
       }
       try {
-        const { BrowserMultiFormatReader } = await import('@zxing/browser');
+        // Let effect cleanup cancel startup before requesting access to the camera.
+        await Promise.resolve();
         if (!running) return;
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: false,
-          video: { facingMode: { ideal: 'environment' } },
-        });
-        if (!running) {
-          stop();
-          return;
-        }
-        video.srcObject = stream;
-        setStatus('Coloca el código de barras frente a la cámara.');
-        controls = await new BrowserMultiFormatReader().decodeFromVideoElement(video, (result, _, scanner) => {
+        const camera = navigator.mediaDevices.getUserMedia({ audio: false, video: cameraConstraints })
+          .then((openedStream) => {
+            if (!running) {
+              openedStream.getTracks().forEach((track) => track.stop());
+              return;
+            }
+            stream = openedStream;
+            video.srcObject = openedStream;
+            setStatus('Centra el código y mantén el envase quieto hasta que se enfoque.');
+          });
+        const [{ BrowserMultiFormatReader }] = await Promise.all([import('@zxing/browser'), camera]);
+        if (!running) return;
+        const reader = new BrowserMultiFormatReader(undefined, { delayBetweenScanAttempts: 100 });
+        controls = await reader.decodeFromVideoElement(video, (result, _, scanner) => {
           if (!running || !result) return;
           controls = scanner;
           stop();
