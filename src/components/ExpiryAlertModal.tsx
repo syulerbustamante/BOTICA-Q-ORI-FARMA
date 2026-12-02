@@ -1,5 +1,5 @@
-import React from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertTriangle, ChevronDown, X } from 'lucide-react';
 import { ExpiryAlertRow } from '../utils/pharmacyLogic';
 
 interface ExpiryAlertModalProps {
@@ -9,13 +9,30 @@ interface ExpiryAlertModalProps {
   onClose: () => void;
 }
 
+const medicineNameOrder = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
+
 export const ExpiryAlertModal: React.FC<ExpiryAlertModalProps> = ({
   isOpen,
   alertDays,
   rows,
   onClose,
 }) => {
+  const [sortOrder, setSortOrder] = useState('date-asc');
   if (!isOpen) return null;
+
+  const sortedRows = [...rows].sort((a, b) => {
+    const dateOrder = a.daysRemaining - b.daysRemaining;
+    switch (sortOrder) {
+      case 'name-asc':
+        return medicineNameOrder.compare(a.medicineName, b.medicineName) || dateOrder;
+      case 'name-desc':
+        return medicineNameOrder.compare(b.medicineName, a.medicineName) || dateOrder;
+      case 'date-desc':
+        return -dateOrder;
+      default:
+        return dateOrder;
+    }
+  });
 
   return (
     <div
@@ -62,7 +79,23 @@ export const ExpiryAlertModal: React.FC<ExpiryAlertModalProps> = ({
                 <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                   <tr>
                     <th className="py-3 px-4">Código</th>
-                    <th className="py-3 px-4">Medicamento</th>
+                    <th className="py-3 px-4">
+                      <span className="relative inline-flex items-center gap-1 rounded px-1 -mx-1 hover:bg-slate-200 focus-within:ring-2 focus-within:ring-slate-500">
+                        Medicamento
+                        <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                        <select
+                          aria-label="Ordenar lotes"
+                          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                          value={sortOrder}
+                          onChange={(event) => setSortOrder(event.target.value)}
+                        >
+                          <option value="date-asc">Vencimiento más próximo primero</option>
+                          <option value="date-desc">Vencimiento más lejano primero</option>
+                          <option value="name-asc">Medicamento de A a Z</option>
+                          <option value="name-desc">Medicamento de Z a A</option>
+                        </select>
+                      </span>
+                    </th>
                     <th className="py-3 px-4">Vencimiento</th>
                     <th className="py-3 px-4">Lote</th>
                     <th className="py-3 px-4 text-right">Stock Lote</th>
@@ -70,7 +103,7 @@ export const ExpiryAlertModal: React.FC<ExpiryAlertModalProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {rows.map((row) => {
+                  {sortedRows.map((row) => {
                     const statusStyle =
                       row.status === 'VENCIDO'
                         ? 'bg-red-50 text-red-700 border-red-200'

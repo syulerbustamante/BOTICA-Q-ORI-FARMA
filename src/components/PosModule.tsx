@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Ban,
   Calculator,
+  Camera,
   CheckCircle2,
   Pill,
   Plus,
@@ -35,6 +36,8 @@ import {
   getPrimaryLotSummary,
   round2,
 } from '../utils/pharmacyLogic';
+import { BarcodeCamera } from './BarcodeCamera';
+import { medicineBarcodeKey, readMedicineBarcode } from '../utils/medicineBarcode';
 
 interface PosModuleProps {
   state: BoticaState;
@@ -53,6 +56,8 @@ interface PosModuleProps {
   onRegisterExpense: (expense: Omit<PettyCashExpense, 'id' | 'timestamp' | 'username'>) => void | Promise<boolean>;
   onToggleCashSession: (action: 'CLOSE' | 'OPEN', openingBalance?: number) => void | Promise<boolean>;
 }
+
+const medicineNameOrder = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
 
 export const PosModule: React.FC<PosModuleProps> = ({
   state,
@@ -75,7 +80,9 @@ export const PosModule: React.FC<PosModuleProps> = ({
 
   // Product search & selection
   const [searchQuery, setSearchQuery] = useState('');
+  const [productSort, setProductSort] = useState('default');
   const [scanMode, setScanMode] = useState(false);
+  const [showBarcodeCamera, setShowBarcodeCamera] = useState(false);
   const [selectedMedId, setSelectedMedId] = useState<string>(
     state.medicines.find((m) => m.active)?.id || ''
   );
@@ -120,15 +127,20 @@ export const PosModule: React.FC<PosModuleProps> = ({
 
   const filteredMedicines = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return activeMedicines.slice(0, 8);
-    return activeMedicines.filter(
+    const matches = q ? activeMedicines.filter(
       (m) =>
         m.id.toLowerCase().includes(q) ||
         m.name.toLowerCase().includes(q) ||
         m.barcode.toLowerCase().includes(q) ||
         m.digemidCode.toLowerCase().includes(q)
-    );
-  }, [activeMedicines, searchQuery]);
+    ) : activeMedicines;
+    if (productSort === 'default') return matches;
+
+    const direction = productSort.endsWith('-desc') ? -1 : 1;
+    return [...matches].sort((a, b) => direction * (productSort.startsWith('name-')
+      ? medicineNameOrder.compare(a.name, b.name)
+      : a.stock - b.stock));
+  }, [activeMedicines, searchQuery, productSort]);
 
   const selectedMed: Medicine | undefined = useMemo(
     () => activeMedicines.find((m) => m.id === selectedMedId) || filteredMedicines[0],
@@ -260,6 +272,19 @@ export const PosModule: React.FC<PosModuleProps> = ({
       handleSelectMedicine(exact);
       addMedicineToCart(exact, 'UNIDAD', 1, exact.discountPercent || 0);
       setSearchQuery('');
+    }
+  };
+
+  const handleCameraScan = (code: string) => {
+    setShowBarcodeCamera(false);
+    const { barcode } = readMedicineBarcode(code);
+    const key = medicineBarcodeKey(barcode);
+    const match = activeMedicines.find((med) => medicineBarcodeKey(med.barcode) === key);
+    setSearchQuery(match?.barcode ?? barcode);
+    if (match) {
+      handleSelectMedicine(match);
+    } else {
+      setPosNotice({ type: 'error', text: `No se encontró un medicamento con el código ${barcode}.` });
     }
   };
 
@@ -573,12 +598,35 @@ export const PosModule: React.FC<PosModuleProps> = ({
                         onChange={(e) => setScanMode(e.target.checked)}
                         className="h-3.5 w-3.5 rounded border-slate-300 text-pink-600"
                       />
-                      <span>Escanear</span>
+                      <span>Lector USB</span>
                     </label>
                   </div>
-                  <p className="text-[10px] text-slate-400 font-medium">
-                    {filteredMedicines.length} producto{filteredMedicines.length !== 1 ? 's' : ''}
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowBarcodeCamera(true)}
+                    className="inline-flex min-h-9 items-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+                  >
+                    <Camera aria-hidden="true" className="size-4" />
+                    Escanear con cámara
+                  </button>
+                  {showBarcodeCamera && <BarcodeCamera onScan={handleCameraScan} onClose={() => setShowBarcodeCamera(false)} />}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[10px] text-slate-400 font-medium">
+                      {filteredMedicines.length} producto{filteredMedicines.length !== 1 ? 's' : ''}
+                    </p>
+                    <select
+                      aria-label="Ordenar productos"
+                      className="cursor-pointer rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700"
+                      value={productSort}
+                      onChange={(event) => setProductSort(event.target.value)}
+                    >
+                      <option value="default">Ordenar productos</option>
+                      <option value="name-asc">Nombre de A a Z</option>
+                      <option value="name-desc">Nombre de Z a A</option>
+                      <option value="stock-asc">Menor stock primero</option>
+                      <option value="stock-desc">Mayor stock primero</option>
+                    </select>
+                  </div>
                 </div>
                 <div className="overflow-y-auto flex-1" style={{ maxHeight: '420px' }}>
                   {filteredMedicines.length === 0 ? (

@@ -53,9 +53,10 @@ test('getExpiringLots identifies expired and <=90 day lots ordered by urgency', 
 
 test('getStockLevel classifies Crítico, Reserva, and Óptimo thresholds', () => {
   assert.equal(getStockLevel(0), 'CRITICO');
-  assert.equal(getStockLevel(10), 'CRITICO');
-  assert.equal(getStockLevel(11), 'RESERVA');
-  assert.equal(getStockLevel(30), 'RESERVA');
+  assert.equal(getStockLevel(5), 'CRITICO');
+  assert.equal(getStockLevel(6), 'RESERVA');
+  assert.equal(getStockLevel(10), 'RESERVA');
+  assert.equal(getStockLevel(11), 'OPTIMO');
   assert.equal(getStockLevel(31), 'OPTIMO');
 });
 

@@ -133,8 +133,8 @@ export function getPrimaryLotSummary(
 export type StockLevel = 'CRITICO' | 'RESERVA' | 'OPTIMO';
 
 export function getStockLevel(stock: number): StockLevel {
-  if (stock <= 10) return 'CRITICO';
-  if (stock <= 30) return 'RESERVA';
+  if (stock <= 5) return 'CRITICO';
+  if (stock <= 10) return 'RESERVA';
   return 'OPTIMO';
 }
 

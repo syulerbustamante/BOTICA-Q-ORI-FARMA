@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   Boxes,
+  Camera,
+  ChevronDown,
   Edit3,
   Eraser,
   Pill,
@@ -14,8 +16,11 @@ import { Medicine, UNIT_MEASURES, UnitMeasure, UserRole } from '../types';
 import {
   formatMedicineId,
   formatPEN,
+  getPrimaryLotSummary,
   round2,
 } from '../utils/pharmacyLogic';
+import { readMedicineBarcode } from '../utils/medicineBarcode';
+import { BarcodeCamera } from './BarcodeCamera';
 
 interface MedicinesModuleProps {
   medicines: Medicine[];
@@ -25,6 +30,8 @@ interface MedicinesModuleProps {
   onUpdateMedicine: (med: Medicine) => void | Promise<boolean>;
   onDeleteMedicine: (id: string) => void | Promise<boolean>;
 }
+
+const medicineNameOrder = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
 
 interface FormState {
   id: string;
@@ -82,31 +89,55 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
 
   const [form, setForm] = useState<FormState>(() => buildEmptyForm(nextMedicineNumber));
   const [selectedExistingId, setSelectedExistingId] = useState<string | null>(null);
+  const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
+  const [expiryEdits, setExpiryEdits] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState('');
+  const [showBarcodeCamera, setShowBarcodeCamera] = useState(false);
+  const [sortOrder, setSortOrder] = useState('default');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const existingMedicine = medicines.find((med) => med.id === selectedExistingId);
+  const selectedLot = existingMedicine?.lots.find((lot) => lot.id === selectedLotId);
 
 
   const filteredMedicines = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return medicines;
-    return medicines.filter(
+    const matches = q ? medicines.filter(
       (m) =>
         m.id.toLowerCase().includes(q) ||
         m.digemidCode.toLowerCase().includes(q) ||
         m.name.toLowerCase().includes(q) ||
         m.laboratory.toLowerCase().includes(q) ||
         m.barcode.toLowerCase().includes(q)
-    );
-  }, [medicines, searchQuery]);
+    ) : medicines;
+    const sortByExpiry = sortOrder === 'date-asc' || sortOrder === 'date-desc';
+    const rows = matches.map((med) => ({
+      med,
+      expiryDate: sortByExpiry ? getPrimaryLotSummary(med).expiryDate : '',
+    }));
+    if (sortOrder === 'default') return rows;
+
+    const direction = sortOrder.endsWith('-desc') ? -1 : 1;
+    return rows.sort((a, b) => {
+      const byName = medicineNameOrder.compare(a.med.name, b.med.name);
+      if (!sortByExpiry) return byName * direction;
+      if (a.expiryDate === '-') return b.expiryDate === '-' ? byName : 1;
+      if (b.expiryDate === '-') return -1;
+      return a.expiryDate.localeCompare(b.expiryDate) * direction || byName;
+    });
+  }, [medicines, searchQuery, sortOrder]);
 
   const handleClear = (num = nextMedicineNumber) => {
     setSelectedExistingId(null);
+    setSelectedLotId(null);
+    setExpiryEdits({});
     setForm(buildEmptyForm(num));
     setFeedback(null);
   };
 
   const handleLoadRow = (med: Medicine) => {
     setSelectedExistingId(med.id);
+    setSelectedLotId(med.lots[0]?.id ?? null);
+    setExpiryEdits({});
     setForm({
       id: med.id,
       digemidCode: med.digemidCode,
@@ -125,8 +156,8 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
       boxPrice: String(med.boxPrice),
       unitsPerBox: String(med.unitsPerBox),
       discountPercent: String(med.discountPercent),
-      initialLot: med.lots[0]?.lotNumber ?? '',
-      initialExpiry: med.lots[0]?.expiryDate ?? '',
+      initialLot: '',
+      initialExpiry: '',
     });
     setFeedback(null);
   };
@@ -141,6 +172,12 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
     const expiryDate = form.initialExpiry;
     if (isNew && (stockVal > 0 || lotNumber || expiryDate) && (!lotNumber || !expiryDate)) {
       setFeedback({ type: 'err', text: 'Completa el lote inicial y su fecha de vencimiento.' });
+      return null;
+    }
+    const lotWithoutExpiry = existing?.lots.find((lot) => expiryEdits[lot.id] === '');
+    if (lotWithoutExpiry) {
+      setSelectedLotId(lotWithoutExpiry.id);
+      setFeedback({ type: 'err', text: 'Ingresa la fecha de vencimiento del lote seleccionado.' });
       return null;
     }
     const purchasePrice = Math.max(0, round2(Number(form.purchasePrice) || 0));
@@ -180,7 +217,10 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
               purchasePrice,
             },
           ]
-        : existing?.lots || [],
+        : existing?.lots.map((lot) => {
+            const updatedExpiry = expiryEdits[lot.id];
+            return updatedExpiry ? { ...lot, expiryDate: updatedExpiry } : lot;
+          }) ?? [],
     };
   };
 
@@ -207,6 +247,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
     const med = buildMedicineFromForm(false, existing);
     if (!med) return;
     if (await onUpdateMedicine(med) === false) return;
+    setExpiryEdits((prev) => prev === expiryEdits ? {} : prev);
     setFeedback({ type: 'ok', text: `Medicamento ${med.id} actualizado correctamente.` });
   };
 
@@ -303,15 +344,38 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
               <label htmlFor="med-barcode" className="block text-xs font-medium text-slate-600 mb-1">
                 Código de Barras
               </label>
-              <input
-                id="med-barcode"
-                type="text"
-                disabled={!isAdmin}
-                value={form.barcode}
-                onChange={(e) => setForm({ ...form, barcode: e.target.value })}
-                placeholder="7750..."
-                className="w-full h-9 px-3 rounded-lg border border-slate-300 font-mono text-xs text-slate-900"
-              />
+              <div className="flex gap-2">
+                <input
+                  id="med-barcode"
+                  type="text"
+                  disabled={!isAdmin}
+                  value={form.barcode}
+                  onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+                  placeholder="7750..."
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 font-mono text-xs text-slate-900"
+                />
+                {isAdmin && (
+                  <button
+                    type="button"
+                    aria-label="Escanear código de barras con cámara"
+                    title="Escanear código de barras"
+                    onClick={() => setShowBarcodeCamera(true)}
+                    className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-pink-600"
+                  >
+                    <Camera aria-hidden="true" className="size-4" />
+                  </button>
+                )}
+              </div>
+              {showBarcodeCamera && (
+                <BarcodeCamera
+                  onScan={(code) => {
+                    const { barcode } = readMedicineBarcode(code);
+                    if (barcode) setForm((prev) => ({ ...prev, barcode }));
+                    setShowBarcodeCamera(false);
+                  }}
+                  onClose={() => setShowBarcodeCamera(false)}
+                />
+              )}
             </div>
 
             <div>
@@ -396,17 +460,34 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
 
             <div>
               <label htmlFor="med-lot" className="block text-xs font-medium text-slate-600 mb-1">
-                Lote Inicial
+                {selectedExistingId ? 'Lote' : 'Lote Inicial'}
               </label>
-              <input
-                id="med-lot"
-                type="text"
-                disabled={!isAdmin}
-                value={form.initialLot}
-                placeholder="Ej. L-001"
-                onChange={(e) => setForm({ ...form, initialLot: e.target.value })}
-                className="w-full h-9 px-3 rounded-lg border border-slate-300 font-mono text-xs"
-              />
+              {selectedExistingId ? (
+                <select
+                  id="med-lot"
+                  disabled={!selectedLot}
+                  value={selectedLot?.id ?? ''}
+                  onChange={(e) => setSelectedLotId(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg border border-slate-300 font-mono text-xs"
+                >
+                  {!selectedLot && <option value="">Sin lote</option>}
+                  {existingMedicine?.lots.map((lot) => (
+                    <option key={lot.id} value={lot.id}>
+                      {lot.lotNumber} · {lot.expiryDate} · Stock: {lot.quantity}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="med-lot"
+                  type="text"
+                  disabled={!isAdmin}
+                  value={form.initialLot}
+                  placeholder="Ej. L-001"
+                  onChange={(e) => setForm({ ...form, initialLot: e.target.value })}
+                  className="w-full h-9 px-3 rounded-lg border border-slate-300 font-mono text-xs"
+                />
+              )}
             </div>
 
             <div className="flex items-end justify-between gap-2 pb-1">
@@ -417,9 +498,16 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                 <input
                   id="med-expiry"
                   type="date"
-                  disabled={!isAdmin}
-                  value={form.initialExpiry}
-                  onChange={(e) => setForm({ ...form, initialExpiry: e.target.value })}
+                  disabled={!isAdmin || (!!selectedExistingId && !selectedLot)}
+                  value={selectedLot ? expiryEdits[selectedLot.id] ?? selectedLot.expiryDate : form.initialExpiry}
+                  onChange={(e) => {
+                    const expiryDate = e.target.value;
+                    if (selectedLot) {
+                      setExpiryEdits((prev) => ({ ...prev, [selectedLot.id]: expiryDate }));
+                    } else {
+                      setForm({ ...form, initialExpiry: expiryDate });
+                    }
+                  }}
                   className="w-full h-9 px-2 rounded-lg border border-slate-300 font-mono text-xs"
                 />
               </div>
@@ -630,7 +718,26 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
               <tr>
                 <th className="py-2.5 px-3">ID</th>
                 <th className="py-2.5 px-3">DIGEMID</th>
-                <th className="py-2.5 px-3">Medicamento</th>
+                <th className="py-2.5 px-3">
+                  <label className="relative inline-flex items-center gap-2 rounded focus-within:ring-2 focus-within:ring-slate-500">
+                    Medicamento
+                    <span className="rounded-md border border-slate-300 bg-white p-0.5 text-slate-700">
+                      <ChevronDown aria-hidden="true" className="size-4" />
+                    </span>
+                    <select
+                      aria-label="Ordenar catálogo de medicamentos"
+                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                      value={sortOrder}
+                      onChange={(event) => setSortOrder(event.target.value)}
+                    >
+                      <option value="default">Orden del catálogo</option>
+                      <option value="name-asc">Medicamento de A a Z</option>
+                      <option value="name-desc">Medicamento de Z a A</option>
+                      <option value="date-asc">Vencimiento más antiguo primero</option>
+                      <option value="date-desc">Vencimiento más lejano primero</option>
+                    </select>
+                  </label>
+                </th>
                 <th className="py-2.5 px-3">Laboratorio</th>
                 <th className="py-2.5 px-3">U.M.</th>
                 <th className="py-2.5 px-3 text-right">Stock</th>
@@ -651,7 +758,7 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                   </td>
                 </tr>
               )}
-              {filteredMedicines.map((med) => {
+              {filteredMedicines.map(({ med, expiryDate }) => {
                 const isSelected = selectedExistingId === med.id;
                 return (
                   <tr
@@ -680,6 +787,11 @@ export const MedicinesModule: React.FC<MedicinesModuleProps> = ({
                         <div>
                           <div className="font-semibold text-slate-900">{med.name}</div>
                           <div className="text-[11px] text-slate-500">{med.description}</div>
+                          {expiryDate && (
+                            <div className="text-[11px] text-slate-600">
+                              {expiryDate === '-' ? 'Sin lote con stock' : `Vencimiento: ${expiryDate}`}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </td>

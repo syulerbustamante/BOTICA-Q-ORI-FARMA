@@ -1,12 +1,15 @@
 package pe.qorifarma.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowInsets;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -17,6 +20,9 @@ import java.util.Collections;
 
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
+    private static final int CAMERA_PERMISSION = 1;
+    private PermissionRequest pendingCameraRequest;
+    private boolean requestingCameraPermission;
 
     @Override
     public void onCreate(Bundle state) {
@@ -26,7 +32,32 @@ public final class MainActivity extends Activity {
         view.getSettings().setDomStorageEnabled(true);
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
-        view.setWebChromeClient(new WebChromeClient());
+        view.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                String[] resources = request.getResources();
+                if (!isLocal(request.getOrigin()) || resources.length != 1
+                        || !PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resources[0])) {
+                    request.deny();
+                    return;
+                }
+                if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(resources);
+                    return;
+                }
+                if (pendingCameraRequest != null) pendingCameraRequest.deny();
+                pendingCameraRequest = request;
+                if (!requestingCameraPermission) {
+                    requestingCameraPermission = true;
+                    requestPermissions(new String[] { Manifest.permission.CAMERA }, CAMERA_PERMISSION);
+                }
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingCameraRequest == request) pendingCameraRequest = null;
+            }
+        });
         view.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView webView, WebResourceRequest request) {
@@ -63,6 +94,21 @@ public final class MainActivity extends Activity {
         }
         setContentView(view);
         view.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != CAMERA_PERMISSION) return;
+        requestingCameraPermission = false;
+        PermissionRequest request = pendingCameraRequest;
+        pendingCameraRequest = null;
+        if (request == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            request.grant(new String[] { PermissionRequest.RESOURCE_VIDEO_CAPTURE });
+        } else {
+            request.deny();
+        }
     }
 
     private static boolean isLocal(Uri url) {

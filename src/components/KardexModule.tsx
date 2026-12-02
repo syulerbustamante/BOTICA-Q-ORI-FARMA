@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ChevronDown,
   ClipboardList,
   Download,
   Package,
@@ -15,6 +16,7 @@ import {
   formatDateISO,
   formatPEN,
   getExpiringLots,
+  getPrimaryLotSummary,
   round2,
   StockLevel,
   toCSVString,
@@ -26,15 +28,18 @@ interface KardexModuleProps {
 
 const STOCK_FILTERS = [
   { value: 'ALL', label: 'Todos', range: 'Catálogo completo', tone: 'border-slate-200 bg-slate-50 text-slate-800' },
-  { value: 'CRITICO', label: 'Crítico', range: '0–10 unidades', tone: 'border-red-200 bg-red-50 text-red-800' },
-  { value: 'RESERVA', label: 'Reserva', range: '11–30 unidades', tone: 'border-amber-200 bg-amber-50 text-amber-900' },
-  { value: 'OPTIMO', label: 'Óptimo', range: 'Más de 30 unidades', tone: 'border-emerald-200 bg-emerald-50 text-emerald-900' },
+  { value: 'CRITICO', label: 'Crítico', range: '0–5 unidades', tone: 'border-red-200 bg-red-50 text-red-800' },
+  { value: 'RESERVA', label: 'Reserva', range: '6–10 unidades', tone: 'border-amber-200 bg-amber-50 text-amber-900' },
+  { value: 'OPTIMO', label: 'Óptimo', range: '11 unidades o más', tone: 'border-emerald-200 bg-emerald-50 text-emerald-900' },
 ] as const;
+
+const medicineNameOrder = new Intl.Collator('es', { sensitivity: 'base', numeric: true });
 
 export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
   const [activeTab, setActiveTab] = useState<'STOCK' | 'EXPIRING'>('STOCK');
   const [searchQuery, setSearchQuery] = useState('');
   const [stockFilter, setStockFilter] = useState<'ALL' | StockLevel>('ALL');
+  const [sortOrder, setSortOrder] = useState('default');
   const [selectedMedHistoryId, setSelectedMedHistoryId] = useState<string | null>(null);
   const [showOrderModal, setShowOrderModal] = useState(false);
 
@@ -46,9 +51,14 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
     [state.medicines, state.config.expiryAlertDays]
   );
 
+  const expiryByMedicine = useMemo(() => {
+    if (!sortOrder.startsWith('date-')) return new Map<string, string>();
+    return new Map(state.medicines.map((med) => [med.id, getPrimaryLotSummary(med).expiryDate]));
+  }, [state.medicines, sortOrder]);
+
   const filteredStockRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return summaryRows.filter((row) => {
+    const rows = summaryRows.filter((row) => {
       if (stockFilter !== 'ALL' && row.stockLevel !== stockFilter) return false;
       if (
         q &&
@@ -60,7 +70,19 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
       }
       return true;
     });
-  }, [summaryRows, searchQuery, stockFilter]);
+    if (sortOrder === 'default') return rows;
+
+    const direction = sortOrder.endsWith('-desc') ? -1 : 1;
+    return rows.sort((a, b) => {
+      const byName = medicineNameOrder.compare(a.name, b.name);
+      if (sortOrder.startsWith('name-')) return byName * direction;
+      const aDate = expiryByMedicine.get(a.medicineId) ?? '-';
+      const bDate = expiryByMedicine.get(b.medicineId) ?? '-';
+      if (aDate === '-') return bDate === '-' ? byName : 1;
+      if (bDate === '-') return -1;
+      return aDate.localeCompare(bDate) * direction || byName;
+    });
+  }, [summaryRows, searchQuery, stockFilter, sortOrder, expiryByMedicine]);
 
   const filteredExpiringRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -226,7 +248,26 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
                 <tr>
                   <th className="py-3 px-4">Código</th>
                   <th className="py-3 px-4">Código DIGEMID</th>
-                  <th className="py-3 px-4">Medicamento</th>
+                  <th className="py-3 px-4">
+                    <label className="relative inline-flex items-center gap-2 rounded focus-within:ring-2 focus-within:ring-slate-500">
+                      Medicamento
+                      <span className="rounded-md border border-slate-300 bg-white p-0.5 text-slate-700">
+                        <ChevronDown aria-hidden="true" className="size-4" />
+                      </span>
+                      <select
+                        aria-label="Ordenar medicamentos en Control de Stock"
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        value={sortOrder}
+                        onChange={(event) => setSortOrder(event.target.value)}
+                      >
+                        <option value="default">Orden original</option>
+                        <option value="name-asc">Medicamento de A a Z</option>
+                        <option value="name-desc">Medicamento de Z a A</option>
+                        <option value="date-asc">Vencimiento más antiguo primero</option>
+                        <option value="date-desc">Vencimiento más lejano primero</option>
+                      </select>
+                    </label>
+                  </th>
                   <th className="py-3 px-4">U.M.</th>
                   <th className="py-3 px-4 text-right">Inventario Inicial</th>
                   <th className="py-3 px-4 text-right">Entradas (Compras)</th>
@@ -245,6 +286,7 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
                   </tr>
                 )}
                 {filteredStockRows.map((row) => {
+                  const expiryDate = expiryByMedicine.get(row.medicineId);
                   const badge =
                     row.stockLevel === 'CRITICO'
                       ? 'bg-red-50 border-red-200 text-red-700'
@@ -282,6 +324,11 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
                         >
                           {row.name}
                         </button>
+                        {expiryDate && (
+                          <div className="text-[11px] text-slate-600">
+                            {expiryDate === '-' ? 'Sin lote con stock' : `Vencimiento: ${expiryDate}`}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-4 text-slate-600">{row.unitMeasure}</td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700">
