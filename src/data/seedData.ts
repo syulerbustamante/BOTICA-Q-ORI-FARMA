@@ -1,5 +1,5 @@
 import { BoticaState, Medicine } from '../types';
-import { addDaysISO, formatDateISO } from '../utils/pharmacyLogic';
+import { addDaysISO, EXPIRY_ALERT_DAYS, formatDateISO } from '../utils/pharmacyLogic';
 
 export const LABORATORIES = [
   'Genfar',
@@ -262,7 +262,7 @@ export function createSeedState(): BoticaState {
       address: 'Psje. perfil de cristo cuadra 1 s/n',
       phone: '(01) 445-8920',
       logoDataUrl: '',
-      expiryAlertDays: 90,
+      expiryAlertDays: EXPIRY_ALERT_DAYS,
       nextBoletaNumber: 1,
       nextFacturaNumber: 1,
       nextNotaVentaNumber: 1,

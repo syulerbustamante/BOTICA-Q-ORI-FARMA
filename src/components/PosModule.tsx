@@ -5,6 +5,7 @@ import {
   Calculator,
   Camera,
   CheckCircle2,
+  Download,
   Pill,
   Plus,
   Printer,
@@ -33,11 +34,13 @@ import {
   formatCorrelative,
   formatDateISO,
   formatPEN,
+  EXPIRY_ALERT_DAYS,
   getPrimaryLotSummary,
   round2,
 } from '../utils/pharmacyLogic';
 import { BarcodeCamera } from './BarcodeCamera';
 import { medicineBarcodeKey, readMedicineBarcode } from '../utils/medicineBarcode';
+import { downloadSaleReceipt } from '../utils/downloadSaleReceipt';
 
 interface PosModuleProps {
   state: BoticaState;
@@ -104,6 +107,7 @@ export const PosModule: React.FC<PosModuleProps> = ({
   const [showPayModal, setShowPayModal] = useState(false);
   const [amountPaidInput, setAmountPaidInput] = useState('');
   const [ticketSale, setTicketSale] = useState<Sale | null>(null);
+  const [ticketDownloadError, setTicketDownloadError] = useState('');
 
   const [showVoidModal, setShowVoidModal] = useState(false);
   const [voidSearchCode, setVoidSearchCode] = useState('');
@@ -150,9 +154,9 @@ export const PosModule: React.FC<PosModuleProps> = ({
   const lotSummary = useMemo(
     () =>
       selectedMed
-        ? getPrimaryLotSummary(selectedMed, state.config.expiryAlertDays, today)
+        ? getPrimaryLotSummary(selectedMed, EXPIRY_ALERT_DAYS, today)
         : null,
-    [selectedMed, state.config.expiryAlertDays, today]
+    [selectedMed, today]
   );
 
   // Units already reserved in cart for the selected medicine
@@ -337,6 +341,7 @@ export const PosModule: React.FC<PosModuleProps> = ({
     setClientName('');
     setClientFeedback('');
     setComment('');
+    setTicketDownloadError('');
     setTicketSale(created);
     setPosNotice({ type: 'success', text: `Venta ${created.correlative} registrada correctamente.` });
   };
@@ -1107,13 +1112,31 @@ export const PosModule: React.FC<PosModuleProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center justify-end gap-2 no-print">
+            {ticketDownloadError && (
+              <p role="alert" className="no-print text-xs text-red-700">{ticketDownloadError}</p>
+            )}
+            <div className="flex flex-wrap items-center justify-end gap-2 no-print">
               <button
                 type="button"
                 onClick={() => setTicketSale(null)}
                 className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
               >
                 Cerrar
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setTicketDownloadError('');
+                  try {
+                    await downloadSaleReceipt(ticketSale, state.config);
+                  } catch {
+                    setTicketDownloadError('No se pudo descargar el comprobante. Vuelve a intentarlo.');
+                  }
+                }}
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+              >
+                <Download aria-hidden="true" className="size-4" />
+                Descargar PDF
               </button>
               <button
                 type="button"

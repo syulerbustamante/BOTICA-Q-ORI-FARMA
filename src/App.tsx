@@ -23,7 +23,7 @@ import {
 import {
   applyPurchaseToState,
   applySaleToState,
-  formatDateISO,
+  EXPIRY_ALERT_DAYS,
   getExpiringLots,
   updatePurchaseInState,
   voidSaleInState,
@@ -101,8 +101,8 @@ export default function App({ cloud }: { cloud?: CloudWorkspace }) {
   }, [state.config.boticaName]);
 
   const expiringRows = useMemo(
-    () => getExpiringLots(state.medicines, state.config.expiryAlertDays, formatDateISO()),
-    [state.medicines, state.config.expiryAlertDays]
+    () => getExpiringLots(state.medicines),
+    [state.medicines]
   );
 
   const handleLogin = (user: UserAccount) => {
@@ -507,7 +507,7 @@ export default function App({ cloud }: { cloud?: CloudWorkspace }) {
       {/* Automatic / On-Demand Expiry Alert Modal */}
       <ExpiryAlertModal
         isOpen={showExpiryModal}
-        alertDays={state.config.expiryAlertDays}
+        alertDays={EXPIRY_ALERT_DAYS}
         rows={expiringRows}
         onClose={() => setShowExpiryModal(false)}
       />

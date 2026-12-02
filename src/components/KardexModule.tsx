@@ -47,8 +47,8 @@ export const KardexModule: React.FC<KardexModuleProps> = ({ state }) => {
   const stockCounts = { ALL: summaryRows.length, CRITICO: 0, RESERVA: 0, OPTIMO: 0 };
   for (const row of summaryRows) stockCounts[row.stockLevel]++;
   const expiringRows = useMemo(
-    () => getExpiringLots(state.medicines, state.config.expiryAlertDays, formatDateISO()),
-    [state.medicines, state.config.expiryAlertDays]
+    () => getExpiringLots(state.medicines),
+    [state.medicines]
   );
 
   const expiryByMedicine = useMemo(() => {

@@ -58,9 +58,11 @@ export interface ExpiryAlertRow {
   label: string;
 }
 
+export const EXPIRY_ALERT_DAYS = 30;
+
 export function getLotExpiryStatus(
   expiryDate: string,
-  alertDays: number = 90,
+  alertDays: number = EXPIRY_ALERT_DAYS,
   todayStr: string = formatDateISO()
 ): { status: 'VENCIDO' | 'CRITICO' | 'PROXIMO' | 'VIGENTE'; daysRemaining: number; label: string } {
   const days = daysUntilExpiry(expiryDate, todayStr);
@@ -70,7 +72,7 @@ export function getLotExpiryStatus(
   if (days === 0) {
     return { status: 'CRITICO', daysRemaining: 0, label: 'Vence hoy' };
   }
-  if (days <= 30) {
+  if (days <= EXPIRY_ALERT_DAYS) {
     return { status: 'CRITICO', daysRemaining: days, label: `En ${days} días` };
   }
   if (days <= alertDays) {
@@ -81,7 +83,7 @@ export function getLotExpiryStatus(
 
 export function getExpiringLots(
   medicines: Medicine[],
-  alertDays: number = 90,
+  alertDays: number = EXPIRY_ALERT_DAYS,
   todayStr: string = formatDateISO()
 ): ExpiryAlertRow[] {
   const rows: ExpiryAlertRow[] = [];
@@ -111,7 +113,7 @@ export function getExpiringLots(
 
 export function getPrimaryLotSummary(
   medicine: Medicine,
-  alertDays: number = 90,
+  alertDays: number = EXPIRY_ALERT_DAYS,
   todayStr: string = formatDateISO()
 ): { status: 'VENCIDO' | 'CRITICO' | 'PROXIMO' | 'VIGENTE' | 'SIN_LOTE'; label: string; lotNumber: string; expiryDate: string } {
   const activeLots = medicine.lots

@@ -190,7 +190,7 @@ export interface BoticaConfig {
   address: string;
   phone: string;
   logoDataUrl: string;
-  expiryAlertDays: number; // default 90
+  expiryAlertDays: number;
   nextBoletaNumber: number; // starts 5827
   nextFacturaNumber: number;
   nextNotaVentaNumber: number;

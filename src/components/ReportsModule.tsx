@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
+  ChevronDown,
   FileSpreadsheet,
   Layers,
   Search,
@@ -8,7 +9,7 @@ import {
   UserCheck,
   Wallet,
 } from 'lucide-react';
-import { BoticaState, ModuleKey } from '../types';
+import { BoticaState, ModuleKey, Sale } from '../types';
 import {
   addDaysISO,
   buildAssetAuditReport,
@@ -36,6 +37,10 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
   const [startDate, setStartDate] = useState(() => addDaysISO(today, -30));
   const [endDate, setEndDate] = useState(today);
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedUsername, setExpandedUsername] = useState<string | null>(null);
+  const expandedUserRow = useRef<HTMLTableRowElement>(null);
+  const expandedDetailRow = useRef<HTMLTableRowElement>(null);
+  const detailId = useId();
   const [profitSubTab, setProfitSubTab] = useState<'utilidad' | 'activos'>('utilidad');
   const isInventoryReport = mode === 'reporte_utilidad' && profitSubTab === 'activos';
   const searchPlaceholder = {
@@ -93,21 +98,40 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
 
   // 5. Reporte Ventas por Usuario
   const userSalesRows = useMemo(() => {
-    const map = new Map<string, { username: string; count: number; total: number }>();
+    const map = new Map<string, { username: string; sales: Sale[]; total: number }>();
     for (const s of state.sales) {
       if (s.status === 'ANULADA') continue;
       if (startDate && s.date < startDate) continue;
       if (endDate && s.date > endDate) continue;
-      const cur = map.get(s.username) || { username: s.username, count: 0, total: 0 };
-      cur.count += 1;
+      const cur = map.get(s.username) || { username: s.username, sales: [], total: 0 };
+      cur.sales.push(s);
       cur.total = round2(cur.total + s.total);
       map.set(s.username, cur);
     }
     return Array.from(map.values()).map((r) => ({
       ...r,
-      avgTicket: r.count > 0 ? round2(r.total / r.count) : 0,
+      avgTicket: round2(r.total / r.sales.length),
     }));
   }, [state.sales, startDate, endDate]);
+
+  useEffect(() => {
+    if (mode !== 'reporte_ventas_usuario' || expandedUsername === null) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (expandedUserRow.current?.contains(target) || expandedDetailRow.current?.contains(target)) return;
+      setExpandedUsername(null);
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setExpandedUsername(null);
+    };
+    document.addEventListener('click', handleOutsideClick, true);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('click', handleOutsideClick, true);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [mode, expandedUsername]);
 
   // 6. Reporte de Cajas
   const cashReportData = useMemo(() => {
@@ -486,18 +510,57 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({ state, mode, onCha
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {userSalesRows.map((u) => (
-                <tr key={u.username} className="hover:bg-slate-50">
-                  <td className="py-3 px-4 font-mono font-bold text-slate-900">{u.username}</td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums">{u.count}</td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums">
-                    {formatPEN(u.avgTicket)}
-                  </td>
-                  <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-emerald-700">
-                    {formatPEN(u.total)}
-                  </td>
-                </tr>
-              ))}
+              {userSalesRows.map((u) => {
+                const isExpanded = expandedUsername === u.username;
+                return (
+                  <React.Fragment key={u.username}>
+                    <tr
+                      ref={isExpanded ? expandedUserRow : undefined}
+                      onClick={() => setExpandedUsername(isExpanded ? null : u.username)}
+                      className={`cursor-pointer hover:bg-slate-50 ${isExpanded ? 'bg-emerald-50' : ''}`}
+                    >
+                      <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          aria-controls={isExpanded ? detailId : undefined}
+                          className="inline-flex cursor-pointer items-center gap-2 rounded text-left focus-visible:outline-2 focus-visible:outline-emerald-700"
+                        >
+                          <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-emerald-700 ${isExpanded ? 'rotate-180' : ''}`} />
+                          {u.username}
+                        </button>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums">{u.sales.length}</td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums">
+                        {formatPEN(u.avgTicket)}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-bold tabular-nums text-emerald-700">
+                        {formatPEN(u.total)}
+                      </td>
+                    </tr>
+                    {isExpanded && (
+                      <tr ref={expandedDetailRow} id={detailId}>
+                        <td colSpan={4} className="bg-slate-50 px-4 py-4">
+                          <h3 className="mb-2 font-semibold text-slate-900">Productos vendidos por {u.username}</h3>
+                          <ul className="divide-y divide-slate-200">
+                            {u.sales.flatMap((sale) => sale.items.map((item) => (
+                              <li key={JSON.stringify([sale.id, item.id])} className="flex items-start justify-between gap-3 py-2">
+                                <div className="min-w-0">
+                                  <p className="break-words font-semibold text-slate-900">{item.medicineName}</p>
+                                  <p className="mt-0.5 text-slate-600">
+                                    {item.quantity} × {item.unitMeasureLabel} · {sale.correlative} · {sale.date}
+                                  </p>
+                                </div>
+                                <span className="shrink-0 font-mono tabular-nums">{formatPEN(item.subtotal)}</span>
+                              </li>
+                            )))}
+                          </ul>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
